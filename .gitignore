@@ -61,3 +61,6 @@ coral/stats.html
 # E2E tests playwright
 
 e2e/playwright-report*
+
+# pnpm local store (cache, must not be committed)
+.pnpm-store/
