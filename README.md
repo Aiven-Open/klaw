@@ -18,8 +18,8 @@ With several downloads every week, many more companies which did not adopt a sol
 
 Not required but to get the latest experience we recommend also building the React UI.
 Latest:
-- [pnpm](https://pnpm.io/)  (>=9.0.0 <10.0.0)
-- [nodejs](https://nodejs.org/) (>=20.0.0 <21.0.0)
+- [pnpm](https://pnpm.io/)  (>=12.0.0 <13.0.0)
+- [nodejs](https://nodejs.org/) (>=24.0.0 <25.0.0)
 
 Pre-20th of August 2024
 - [pnpm](https://pnpm.io/)  (>=8.0.0 <9.0.0)
