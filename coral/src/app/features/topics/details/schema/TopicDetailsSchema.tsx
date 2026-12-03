@@ -25,7 +25,7 @@ import {
 import { HTTPError } from "src/services/api";
 import { parseErrorMsg } from "src/services/mutation-utils";
 import { SchemaPromotionBanner } from "src/app/features/topics/details/schema/components/SchemaPromotionBanner";
-import { InternalLinkButton } from "src/app/components/InternalLinkButton";
+import { Link } from "src/app/components/Link";
 import { SchemaPromotableOnlyAlert } from "src/app/features/topics/details/schema/components/SchemaPromotableOnlyAlert";
 import { NoSchemaBanner } from "src/app/features/topics/details/schema/components/NoSchemaBanner";
 import { OpenSchemaRequestAlert } from "src/app/features/topics/details/schema/components/OpenSchemaRequestAlert";
@@ -180,8 +180,8 @@ function TopicDetailsSchema() {
           // In case user can not create a new schema, we don't want the disabled "link" to show up
           // as it makes it harder to convey the information for assistive technology
           <Box alignSelf={"top"} aria-hidden={!createSchemaAllowed}>
-            <InternalLinkButton
-              href={`/topic/${topicName}/request-schema?schemaEnv=${schemaDetailsPerEnv.env}&schemaType=${schemaDetailsPerEnv.schemaType || "AVRO"}`}
+            <Link.Button
+              to={`/topic/${topicName}/request-schema?schemaEnv=${schemaDetailsPerEnv.env}&schemaType=${schemaDetailsPerEnv.schemaType || "AVRO"}`}
               // user can not promote a schema when it it's forbidden, when there is an open request
               // or an open promotion request
 
@@ -190,18 +190,11 @@ function TopicDetailsSchema() {
                 hasOpenSchemaRequest ||
                 schemaPromotionDetails.status === "REQUEST_OPEN"
               }
+              icon={add}
+              iconPlacement={"left"}
             >
-              <Box.Flex component={"span"} alignItems={"center"} colGap={"3"}>
-                <InlineIcon
-                  icon={add}
-                  scale={2}
-                  style={{
-                    fontSize: "20px",
-                  }}
-                />{" "}
-                Request a new version
-              </Box.Flex>
-            </InternalLinkButton>
+              Request a new version
+            </Link.Button>
           </Box>
         )}
       </Box>
