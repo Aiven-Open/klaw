@@ -4,10 +4,11 @@
   "type": "module",
   "main": "",
   "license": "Apache-2.0",
+  "packageManager": "pnpm@12.23.0",
   "engineStrict": true,
   "engines": {
-    "node": ">=20.0.0 <21.0.0",
-    "pnpm": ">=9.0.0 <10.0.0",
+    "node": ">=24.0.0 <25.0.0",
+    "pnpm": ">=12.0.0 <13.0.0",
     "yarn": "❗Please use pnpm to assure a consistent package management.",
     "npm": "❗Please use pnpm to assure a consistent package management."
   },
@@ -33,7 +34,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.62.1",
-    "@types/node": "^20.19.43",
+    "@types/node": "^24.0.0",
     "@typescript-eslint/parser": "^8.66.0",
     "eslint": "^9.39.5",
     "eslint-config-prettier": "^10.1.8",
