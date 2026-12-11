@@ -1,0 +1,148 @@
+# Mocked permission/route Playwright tests: `coral dev-without-api`
+# with a per-test mocked /api/getAuth. No Klaw backend, DB or Docker needed.
+#
+# These tests guard the permission-driven UI (nav, route guards, buttons), so
+# they do NOT run on every PR — only when a change can actually affect that
+# behavior. The `detect` job decides:
+#   1. path-based: routing, navigation, auth context, permission domain,
+#      route guards, generated API types, the backend permission model
+#      (PermissionType/RolesType/AuthenticationInfo/UtilControllerService/
+#      DefaultDataService), openapi.yaml, or the test files themselves change;
+#   2. content-based: any changed coral .ts/.tsx file reads permission flags
+#      (`permissions.`, `usePermission`, `<Can>`, `PermissionCheck`) or
+#      declares a route guard (`permission:`).
+name: Permission Playwright tests (mocked)
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  detect:
+    name: Detect permission-related changes
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - name: Checkout code (full history for the diff)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Decide whether to run the permission tests
+        id: check
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            changed=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD")
+          else
+            changed=$(git diff --name-only HEAD^...HEAD)
+          fi
+          echo "Changed files:"; echo "$changed"
+          run=false
+
+          # 1) Path-based: files that define or feed the permission/routing model
+          if echo "$changed" | grep -qE '^(\.github/workflows/permission-playwright-tests\.yaml|openapi\.yaml|coral/types/api\.d\.ts|e2e/(tests-mocked/|playwright\.mocked\.config\.ts|package\.json)|coral/src/app/router\.tsx|coral/src/services/router-utils/|coral/src/app/layout/main-navigation/|coral/src/app/context-provider/|coral/src/app/components/PermissionCheck\.tsx|coral/src/domain/auth-user/|core/src/main/java/io/aiven/klaw/model/enums/(PermissionType|RolesType)\.java|core/src/main/java/io/aiven/klaw/model/response/AuthenticationInfo\.java|core/src/main/java/io/aiven/klaw/service/(UtilControllerService|DefaultDataService)\.java)'; then
+            echo "::notice::Path-based trigger hit"
+            run=true
+          fi
+
+          # 2) Content-based: a changed frontend file touches permission gating
+          if echo "$changed" | grep -E '^coral/.*\.(ts|tsx)$' \
+            | xargs -r grep -lE 'permissions\.|usePermission|<Can[ >]|PermissionCheck|permission:' 2>/dev/null \
+            | grep -q .; then
+            echo "::notice::Content-based trigger hit (permission usage in changed file)"
+            run=true
+          fi
+
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
+  codegen-check:
+    name: Check generated permission types are up to date
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 20
+
+      - name: Verify permission-types.generated.ts matches PermissionType.java
+        run: node coral/scripts/generate-permission-types.cjs --check
+
+  permission-tests:
+    name: Mocked permission/route tests
+    needs: detect
+    if: needs.detect.outputs.run == 'true'
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set Node and pnpm versions
+        id: versions
+        working-directory: ./e2e
+        shell: bash
+        run: |
+          NODE_VERSION=$(jq -r '.engines.node' package.json)
+          PNPM_VERSION=$(jq -r '.engines.pnpm' package.json)
+          echo "NODE_VERSION=$NODE_VERSION" >> $GITHUB_OUTPUT
+          echo "PNPM_VERSION=$PNPM_VERSION" >> $GITHUB_OUTPUT
+
+      - name: Setup node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ steps.versions.outputs.NODE_VERSION }}
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@41ff72655975bd51cab0327fa583b6e92b6d3061 # v4.2.0
+        with:
+          version: ${{ steps.versions.outputs.PNPM_VERSION }}
+          run_install: false
+
+      - name: Get pnpm store directory
+        id: pnpm-cache
+        shell: bash
+        run: |
+          echo "STORE_PATH=$(pnpm store path)" >> $GITHUB_OUTPUT
+
+      - name: Setup pnpm cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm-cache.outputs.STORE_PATH }}
+          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-store-
+
+      # The mocked tests start the coral dev server as their webServer,
+      # so coral's dependencies must be installed.
+      - name: Install coral dependencies
+        working-directory: ./coral
+        run: pnpm install
+
+      - name: Install e2e dependencies
+        working-directory: ./e2e
+        run: pnpm install
+
+      - name: Install Playwright browsers
+        working-directory: ./e2e
+        run: pnpm playwright install --with-deps chromium
+
+      - name: Run mocked permission/route tests
+        working-directory: ./e2e
+        run: pnpm test-mocked
+
+      - name: Upload Playwright artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report-mocked
+          path: ./e2e/playwright-report-mocked/
+          retention-days: 5
