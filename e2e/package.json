@@ -16,6 +16,7 @@
     "__wait-for-local-klaw": "./wait-for-klaw.sh",
     "__test": "playwright test",
     "test-local": "pnpm __build-klaw && pnpm __wait-for-local-klaw && pnpm __test",
+    "test-mocked": "playwright test -c playwright.mocked.config.ts",
     "lint": "prettier --check . && eslint .",
     "reformat": "prettier --write . && eslint --fix .",
     "lint-staged": "lint-staged",

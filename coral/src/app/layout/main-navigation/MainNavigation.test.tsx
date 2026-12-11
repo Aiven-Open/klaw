@@ -19,10 +19,19 @@ jest.mock("src/domain/requests/requests-api.ts", () => ({
   getRequestsWaitingForApproval: () => mockGetRequestsWaitingForApproval(),
 }));
 
-let mockAuthUserContext: UseAuthContext = {
+// Default (non-superadmin) user with the permissions that make the
+// GUARDED_NAV_ITEMS entries visible.
+const defaultAuthUserContext: UseAuthContext = {
   ...testAuthUser,
   isSuperAdminUser: false,
+  permissions: {
+    ...testAuthUser.permissions,
+    approveAtleastOneRequest: true,
+    requestItems: true,
+  },
 };
+
+let mockAuthUserContext: UseAuthContext = defaultAuthUserContext;
 jest.mock("src/app/context-provider/AuthProvider", () => ({
   useAuthContext: () => mockAuthUserContext,
 }));
@@ -317,7 +326,7 @@ describe("MainNavigation.tsx", () => {
 
     afterAll(() => {
       cleanup();
-      mockAuthUserContext = { ...testAuthUser, isSuperAdminUser: false };
+      mockAuthUserContext = defaultAuthUserContext;
     });
 
     it("renders the main navigation", () => {

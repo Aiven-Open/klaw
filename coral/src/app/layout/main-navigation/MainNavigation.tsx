@@ -16,11 +16,22 @@ import { usePendingRequests } from "src/app/hooks/usePendingRequests";
 import MainNavigationLink from "src/app/layout/main-navigation/MainNavigationLink";
 import MainNavigationSubmenuList from "src/app/layout/main-navigation/MainNavigationSubmenuList";
 import { Routes } from "src/services/router-utils/types";
+import {
+  GUARDED_NAV_ITEMS,
+  type GuardedNavItem,
+} from "src/services/router-utils/guarded-routes";
+
+// Icons for GUARDED_NAV_ITEMS, keyed by path (guarded-routes.ts stays
+// JSX-free so the e2e package can import it; icons are attached here).
+const GUARDED_NAV_ICONS: Record<GuardedNavItem["path"], typeof tickCircle> = {
+  [Routes.APPROVALS]: tickCircle,
+  [Routes.REQUESTS]: add,
+};
 
 function MainNavigation() {
   const { pathname } = useLocation();
   const { TOTAL_NOTIFICATIONS } = usePendingRequests();
-  const { isSuperAdminUser } = useAuthContext();
+  const { isSuperAdminUser, permissions } = useAuthContext();
   const [hideFeedbackForm, setHideFeedbackForm] = useState(
     Boolean(localStorage.getItem("hideFeedbackForm"))
   );
@@ -73,27 +84,26 @@ function MainNavigation() {
             }
           />
         </li>
-        {showNavigationForSuperAdmin ? null : (
-          <li>
-            <MainNavigationLink
-              icon={tickCircle}
-              to={Routes.APPROVALS}
-              linkText={"Approve requests"}
-              active={pathname.startsWith(Routes.APPROVALS)}
-              notifications={TOTAL_NOTIFICATIONS}
-            />
-          </li>
-        )}
-        {showNavigationForSuperAdmin ? null : (
-          <li>
-            <MainNavigationLink
-              icon={add}
-              linkText={"My team's requests"}
-              to={Routes.REQUESTS}
-              active={pathname.startsWith(Routes.REQUESTS)}
-            />
-          </li>
-        )}
+        {GUARDED_NAV_ITEMS.map((item) => {
+          // Gated nav items are for regular users only; superadmins get
+          // the Synchronize submenu instead.
+          if (showNavigationForSuperAdmin || !permissions[item.permission]) {
+            return null;
+          }
+          return (
+            <li key={item.path}>
+              <MainNavigationLink
+                icon={GUARDED_NAV_ICONS[item.path]}
+                to={item.path}
+                linkText={item.linkText}
+                active={pathname.startsWith(item.path)}
+                {...(item.path === Routes.APPROVALS
+                  ? { notifications: TOTAL_NOTIFICATIONS }
+                  : {})}
+              />
+            </li>
+          );
+        })}
         <li>
           <MainNavigationLink
             icon={list}

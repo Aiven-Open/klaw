@@ -7,6 +7,7 @@
 - [Documentation notes](documentation.md)
 - [Feature flags](feature-flags.md)
 - [Frontend Testing](frontend-testing.md)
+- [Permission handling](permission-handling.md)
 
 ## Tip
 

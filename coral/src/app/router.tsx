@@ -1,3 +1,4 @@
+import { type ReactElement } from "react";
 import { createBrowserRouter, RouteObject } from "react-router-dom";
 import { ConnectorDocumentation } from "src/app/features/connectors/details/documentation/ConnectorDocumentation";
 import { ConnectorHistory } from "src/app/features/connectors/details/history/ConnectorHistory";
@@ -67,8 +68,19 @@ import {
   filteredRoutesForSuperAdmin,
   SuperadminRouteMap,
 } from "src/services/router-utils/route-utils";
+import {
+  GUARDED_ROUTES,
+  type GuardedRoute,
+} from "src/services/router-utils/guarded-routes";
 
-const routes: Array<RouteObject> = [
+// Page elements for GUARDED_ROUTES, keyed by path. guarded-routes.ts stays
+// JSX-free so the e2e package can import it; the elements are attached here.
+const GUARDED_ROUTE_ELEMENTS: Record<GuardedRoute["path"], ReactElement> = {
+  [Routes.ADD_CLUSTER]: <AddClusterPage />,
+};
+
+// exported so guarded-routes.test.ts can assert GUARDED_ROUTES are consumed
+export const routes: Array<RouteObject> = [
   {
     path: "/",
     element: <Layout />,
@@ -330,12 +342,12 @@ const routes: Array<RouteObject> = [
         path: Routes.CONNECTOR_PROMOTION_REQUEST,
         element: <ConnectorPromotionRequestPage />,
       },
-      createPrivateRoute({
-        path: Routes.ADD_CLUSTER,
-        element: <AddClusterPage />,
-        permission: "addDeleteEditClusters",
-        redirectUnauthorized: Routes.CLUSTERS,
-      }),
+      ...GUARDED_ROUTES.map((route) =>
+        createPrivateRoute({
+          ...route,
+          element: GUARDED_ROUTE_ELEMENTS[route.path],
+        })
+      ),
     ],
   },
   {
