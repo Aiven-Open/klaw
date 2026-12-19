@@ -113,6 +113,7 @@ const config = [
     // else, a static key must go through usePermission(key) / <Can permission=...>
     // so permission access stays greppable. Allowed here: the two list consumers,
     // the test mock helper and test files.
+    files: ["src/**/*.{ts,tsx}"],
     ignores: [
       "src/services/router-utils/route-utils.tsx",
       "src/app/layout/main-navigation/MainNavigation.tsx",
@@ -143,6 +144,8 @@ const config = [
     ignores: [
       "src/app/router.tsx",
       "src/services/router-utils/route-utils.tsx",
+      // tests call createPrivateRoute directly to test it
+      "src/**/*.test.{ts,tsx}",
     ],
     rules: {
       "no-restricted-syntax": [
