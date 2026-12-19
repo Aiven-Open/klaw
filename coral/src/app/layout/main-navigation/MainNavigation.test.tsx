@@ -1,14 +1,19 @@
+import { testAuthUser } from "src/domain/auth-user/auth-user-test-helper";
+import {
+  createMockAuthUser,
+  mockAuthUser,
+  type MockAuthUser,
+} from "src/services/test-utils/mock-auth";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import MainNavigation from "src/app/layout/main-navigation/MainNavigation";
-import { testAuthUser } from "src/domain/auth-user/auth-user-test-helper";
+import { GUARDED_NAV_ITEMS } from "src/services/router-utils/guarded-routes";
 import { KlawApiError } from "src/services/api";
 import { customRender } from "src/services/test-utils/render-with-wrappers";
 import {
   tabThroughBackward,
   tabThroughForward,
 } from "src/services/test-utils/tabbing";
-import { UseAuthContext } from "src/app/context-provider/AuthProvider";
 
 jest.mock("src/domain/team/team-api.ts");
 
@@ -19,13 +24,22 @@ jest.mock("src/domain/requests/requests-api.ts", () => ({
   getRequestsWaitingForApproval: () => mockGetRequestsWaitingForApproval(),
 }));
 
-let mockAuthUserContext: UseAuthContext = {
-  ...testAuthUser,
+// Default (non-superadmin) user with the permissions that make the
+// GUARDED_NAV_ITEMS entries visible.
+const defaultAuthUserContext: MockAuthUser = createMockAuthUser({
   isSuperAdminUser: false,
-};
-jest.mock("src/app/context-provider/AuthProvider", () => ({
-  useAuthContext: () => mockAuthUserContext,
-}));
+  permissions: {
+    viewTopics: true,
+    viewKafkaConnect: true,
+    approveAtleastOneRequest: true,
+    requestItems: true,
+  },
+});
+
+jest.mock("src/app/context-provider/AuthProvider");
+
+// default mock user for all renders; individual blocks override via mockAuthUser(...)
+mockAuthUser(defaultAuthUserContext);
 
 const mockedUseToast = jest.fn();
 
@@ -197,6 +211,36 @@ describe("MainNavigation.tsx", () => {
     });
   });
 
+  describe("hides gated nav items when the user lacks the permission", () => {
+    beforeAll(() => {
+      mockAuthUser(
+        createMockAuthUser({ isSuperAdminUser: false, permissions: {} })
+      );
+      mockGetRequestsStatistics.mockResolvedValue([]);
+      mockGetRequestsWaitingForApproval.mockResolvedValue([]);
+      customRender(<MainNavigation />, {
+        memoryRouter: true,
+        queryClient: true,
+        aquariumContext: true,
+      });
+    });
+
+    afterAll(() => {
+      cleanup();
+      mockAuthUser(defaultAuthUserContext);
+    });
+
+    // "present when authorized" is covered by the default-state block above
+    for (const item of GUARDED_NAV_ITEMS) {
+      it(`hides "${item.linkText}" without ${item.permission}`, () => {
+        const nav = screen.getByRole("navigation", { name: "Main navigation" });
+        expect(
+          within(nav).queryByRole("link", { name: item.linkText })
+        ).not.toBeInTheDocument();
+      });
+    }
+  });
+
   describe("renders a specific navigation for superadmin when feature flag is enabled and user is superadmin", () => {
     const navLinksSuperAdmin = [
       {
@@ -305,7 +349,14 @@ describe("MainNavigation.tsx", () => {
     ];
 
     beforeAll(() => {
-      mockAuthUserContext = { ...testAuthUser, isSuperAdminUser: true };
+      // superadmin has all permissions in reality,
+      // browse nav items are gated by viewTopics/viewKafkaConnect only
+      mockAuthUser(
+        createMockAuthUser({
+          isSuperAdminUser: true,
+          permissions: { viewTopics: true, viewKafkaConnect: true },
+        })
+      );
       mockGetRequestsStatistics.mockResolvedValue([]);
       mockGetRequestsWaitingForApproval.mockResolvedValue([]);
       customRender(<MainNavigation />, {
@@ -317,7 +368,7 @@ describe("MainNavigation.tsx", () => {
 
     afterAll(() => {
       cleanup();
-      mockAuthUserContext = { ...testAuthUser, isSuperAdminUser: false };
+      mockAuthUser(defaultAuthUserContext);
     });
 
     it("renders the main navigation", () => {
@@ -490,6 +541,8 @@ describe("MainNavigation.tsx", () => {
     afterEach(() => {
       cleanup();
       jest.resetAllMocks();
+      // resetAllMocks also clears the auth mock return values — restore the default
+      mockAuthUser(defaultAuthUserContext);
     });
 
     it("calls useToast with correct error message", async () => {

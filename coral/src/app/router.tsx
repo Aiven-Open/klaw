@@ -1,3 +1,4 @@
+import { type ReactElement } from "react";
 import { createBrowserRouter, RouteObject } from "react-router-dom";
 import { ConnectorDocumentation } from "src/app/features/connectors/details/documentation/ConnectorDocumentation";
 import { ConnectorHistory } from "src/app/features/connectors/details/history/ConnectorHistory";
@@ -67,7 +68,21 @@ import {
   filteredRoutesForSuperAdmin,
   SuperadminRouteMap,
 } from "src/services/router-utils/route-utils";
+import {
+  GUARDED_ROUTES,
+  type GuardedRoute,
+} from "src/services/router-utils/guarded-routes";
 
+// Page elements for GUARDED_ROUTES, keyed by path. guarded-routes.ts stays
+// JSX-free so the playwright package can import it; the elements are attached here.
+const GUARDED_ROUTE_ELEMENTS: Record<GuardedRoute["path"], ReactElement> = {
+  [Routes.TOPICS]: <Topics />,
+  [Routes.CONNECTORS]: <ConnectorsPage />,
+  [Routes.ADD_CLUSTER]: <AddClusterPage />,
+};
+
+// exported (at the end of the file) so guarded-routes.test.ts can assert that
+// every GUARDED_ROUTES entry is registered here as a PrivateRoute
 const routes: Array<RouteObject> = [
   {
     path: "/",
@@ -76,10 +91,6 @@ const routes: Array<RouteObject> = [
       {
         path: Routes.DASHBOARD,
         element: <DashboardPage />,
-      },
-      {
-        path: Routes.TOPICS,
-        element: <Topics />,
       },
       {
         path: Routes.TOPIC_OVERVIEW,
@@ -129,10 +140,6 @@ const routes: Array<RouteObject> = [
             id: TopicOverviewTabEnum.SETTINGS,
           },
         ],
-      },
-      {
-        path: Routes.CONNECTORS,
-        element: <ConnectorsPage />,
       },
       {
         path: Routes.CONNECTOR_OVERVIEW,
@@ -330,12 +337,12 @@ const routes: Array<RouteObject> = [
         path: Routes.CONNECTOR_PROMOTION_REQUEST,
         element: <ConnectorPromotionRequestPage />,
       },
-      createPrivateRoute({
-        path: Routes.ADD_CLUSTER,
-        element: <AddClusterPage />,
-        permission: "addDeleteEditClusters",
-        redirectUnauthorized: Routes.CLUSTERS,
-      }),
+      ...GUARDED_ROUTES.map((route) =>
+        createPrivateRoute({
+          ...route,
+          element: GUARDED_ROUTE_ELEMENTS[route.path],
+        })
+      ),
     ],
   },
   {
@@ -448,4 +455,5 @@ const router = createBrowserRouter(
   }
 );
 
+export { routes };
 export default router;

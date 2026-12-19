@@ -1,0 +1,14 @@
+{
+  "extends": "../coral/tsconfig.json",
+  "compilerOptions": {
+    // make the "src/..." alias used inside imported coral files explicit
+    // instead of relying on the inherited baseUrl resolution
+    "baseUrl": "..",
+    "paths": {
+      "src/*": ["coral/src/*"],
+      "types/*": ["coral/types/*"]
+    }
+  },
+  "include": ["./**/*.ts"],
+  "exclude": ["coral", "proxy"]
+}

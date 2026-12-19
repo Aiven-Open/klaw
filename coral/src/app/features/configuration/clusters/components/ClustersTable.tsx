@@ -16,13 +16,13 @@ import deleteIcon from "@aivenio/aquarium/dist/src/icons/delete";
 import editIcon from "@aivenio/aquarium/dist/src/icons/edit";
 import camelCase from "lodash/camelCase";
 import { redirectUserToOriginalKlawUrl } from "src/services/redirect-user-to-original-klaw-url";
+import { usePermission } from "src/app/context-provider/AuthProvider";
 
 type ClustersTableProps = {
   clusters: ClusterDetails[];
   ariaLabel: string;
-  handleShowConnectModal?: ({ show, data }: ClusterConnectModalState) => void;
-  handleShowDeleteModal?: ({ show, data }: ClusterDeleteModalState) => void;
-  showEdit?: boolean;
+  handleShowConnectModal: ({ show, data }: ClusterConnectModalState) => void;
+  handleShowDeleteModal: ({ show, data }: ClusterDeleteModalState) => void;
 };
 
 interface ClustersTableRow {
@@ -42,18 +42,10 @@ interface ClustersTableRow {
 }
 
 const ClustersTable = (props: ClustersTableProps) => {
-  const {
-    clusters,
-    ariaLabel,
-    showEdit,
-    handleShowConnectModal,
-    handleShowDeleteModal,
-  } = props;
+  const { clusters, ariaLabel, handleShowConnectModal, handleShowDeleteModal } =
+    props;
 
-  const isAdminUser =
-    handleShowConnectModal !== undefined &&
-    handleShowDeleteModal !== undefined &&
-    showEdit === true;
+  const canManageClusters = usePermission("addDeleteEditClusters");
 
   const columns: Array<DataTableColumn<ClustersTableRow>> = [
     {
@@ -115,7 +107,7 @@ const ClustersTable = (props: ClustersTableProps) => {
     },
   ];
 
-  if (isAdminUser) {
+  if (canManageClusters) {
     columns.push({
       type: "action",
       headerName: "",
@@ -160,7 +152,7 @@ const ClustersTable = (props: ClustersTableProps) => {
     return <EmptyState title="No Clusters">No clusters found.</EmptyState>;
   }
 
-  return isAdminUser ? (
+  return canManageClusters ? (
     <DataTable
       ariaLabel={ariaLabel}
       columns={columns}

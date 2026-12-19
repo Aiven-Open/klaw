@@ -28,10 +28,11 @@
     "bundle-analyze": "BUNDLE_ANALYZE=1 vite build",
     "extract-api-types": "openapi-typescript ../openapi.yaml --output types/api.d.ts --make-paths-enum --export-type",
     "add-precommit": "git config --local core.hooksPath .githooks/",
-    "generate-toc": "node scripts/markdown-toc.cjs && prettier --write '**/*.md' '../**/*.md'"
+    "generate-toc": "node scripts/markdown-toc.cjs && prettier --write '**/*.md' '../**/*.md'",
+    "generate:permission-types": "node scripts/generate-permission-types.cjs"
   },
   "lint-staged": {
-    "**/!(*api.d).{ts,tsx,js,cjs}": [
+    "**/!(*api.d|*.generated).{ts,tsx,js,cjs}": [
       "prettier --check",
       "eslint"
     ],
