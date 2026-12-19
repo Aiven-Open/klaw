@@ -8,7 +8,7 @@ import {
 import database from "@aivenio/aquarium/dist/src/icons/database";
 import { DisabledButtonTooltip } from "src/app/components/DisabledButtonTooltip";
 import { Link } from "src/app/components/Link";
-import { BreadCrumbsWithLinks } from "src/app/pages/BreadCrumbsWithLinks";
+import { BreadCrumbsWithLinks } from "src/app/components/BreadCrumbsWithLinks";
 import { EnvironmentInfo } from "src/domain/environment";
 
 type TopicOverviewHeaderProps = {

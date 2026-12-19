@@ -215,7 +215,9 @@ describe("HeaderNavigation.tsx", () => {
             headerElement === "Go to Klaw documentation page"
               ? screen.getByRole("link", { name: headerElement })
               : screen.getByRole("button", { name: headerElement });
-          index > 0 && expect(element).not.toHaveFocus();
+          if (index > 0) {
+            expect(element).not.toHaveFocus();
+          }
 
           await tabThroughBackward(numbersOfTabs);
 
