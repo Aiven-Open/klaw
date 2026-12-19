@@ -6,7 +6,7 @@ import * as React from "@types/react";
 // The following type override is to enable component types from DS,
 // which still use React 17 type declaration and rely on implicit children.
 declare module "react" {
-  // eslint-disable-next-line @typescript-eslint/ban-types
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
   interface FunctionComponent<P = {}> {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (props: PropsWithChildren<P>, context?: any): ReactElement<any, any> | null;
