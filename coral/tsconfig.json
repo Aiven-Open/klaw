@@ -17,6 +17,6 @@
     "noErrorTruncation": true
   },
   "include": ["src", "test-setup/setup-files-after-env.ts"],
-  "exclude": ["proxy", "../e2e"],
+  "exclude": ["proxy", "../playwright"],
   "references": [{ "path": "./tsconfig.node.json" }]
 }

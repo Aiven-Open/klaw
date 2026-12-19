@@ -60,4 +60,4 @@ coral/stats.html
 
 # E2E tests playwright
 
-e2e/playwright-report*
+playwright/playwright-report*

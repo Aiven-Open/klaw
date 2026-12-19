@@ -8,7 +8,7 @@ import {
 } from "@aivenio/aquarium";
 import EnvironmentStatus from "src/app/features/configuration/environments/components/EnvironmentStatus";
 import { Environment } from "src/domain/environment";
-import { useAuthContext } from "src/app/context-provider/AuthProvider";
+import { useAuthenticatedUser } from "src/app/context-provider/AuthProvider";
 
 type KafkaEnvironmentsTableProps = {
   environments: Environment[];
@@ -30,7 +30,7 @@ interface KafkaEnvironmentsTableRow {
 const KafkaEnvironmentsTable = (props: KafkaEnvironmentsTableProps) => {
   const { environments, ariaLabel } = props;
 
-  const { isSuperAdminUser } = useAuthContext();
+  const { isSuperAdminUser } = useAuthenticatedUser();
 
   const optionalColumnSuperAdmin: DataTableColumn<KafkaEnvironmentsTableRow> = {
     type: "custom",
@@ -122,6 +122,7 @@ const KafkaEnvironmentsTable = (props: KafkaEnvironmentsTableProps) => {
         );
       },
     },
+    // the extra "Manage" column is superadmin-only for now
     ...(isSuperAdminUser ? [optionalColumnSuperAdmin] : []),
   ];
 
