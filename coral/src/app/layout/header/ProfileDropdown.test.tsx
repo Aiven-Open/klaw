@@ -1,3 +1,4 @@
+import { mockAuthUser } from "src/services/test-utils/mock-auth";
 import { cleanup, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { ProfileDropdown } from "src/app/layout/header/ProfileDropdown";
@@ -7,7 +8,6 @@ import * as redirectHelper from "src/services/redirect-user-to-original-klaw-url
 
 const mockLogoutUser = logoutUser as jest.MockedFunction<typeof logoutUser>;
 const mockedNavigate = jest.fn();
-const mockAuthUser = jest.fn();
 const mockToast = jest.fn();
 const mockDismiss = jest.fn();
 
@@ -17,9 +17,10 @@ jest.mock("react-router-dom", () => ({
   useNavigate: () => mockedNavigate,
 }));
 
-jest.mock("src/app/context-provider/AuthProvider", () => ({
-  useAuthContext: () => mockAuthUser(),
-}));
+jest.mock("src/app/context-provider/AuthProvider");
+
+// default mock user for all renders; individual blocks override via mockAuthUser(...)
+mockAuthUser();
 
 jest.mock("@aivenio/aquarium", () => ({
   ...jest.requireActual("@aivenio/aquarium"),
@@ -86,7 +87,7 @@ describe("ProfileDropdown", () => {
 
   describe("renders all necessary elements when dropdown is closed", () => {
     beforeAll(() => {
-      mockAuthUser.mockReturnValue(testUser);
+      mockAuthUser(testUser);
       customRender(<ProfileDropdown />, { memoryRouter: true });
     });
     afterAll(cleanup);
@@ -111,7 +112,7 @@ describe("ProfileDropdown", () => {
 
   describe("renders all necessary elements when dropdown is open", () => {
     beforeAll(async () => {
-      mockAuthUser.mockReturnValue(testUser);
+      mockAuthUser(testUser);
       customRender(<ProfileDropdown />, { memoryRouter: true });
       const button = screen.getByRole("button", { name: "Open profile menu" });
       await user.click(button);
@@ -148,7 +149,7 @@ describe("ProfileDropdown", () => {
 
   describe("handles user choosing items from the menu", () => {
     beforeEach(() => {
-      mockAuthUser.mockReturnValue(testUser);
+      mockAuthUser(testUser);
 
       customRender(<ProfileDropdown />, { memoryRouter: true });
     });
@@ -183,7 +184,7 @@ describe("ProfileDropdown", () => {
         .spyOn(redirectHelper, "redirectUserToOriginalKlawUrl")
         .mockImplementation(jest.fn());
 
-      mockAuthUser.mockReturnValue(testUser);
+      mockAuthUser(testUser);
       // calling '/logout` successfully will  resolve in us
       // receiving a 401 error so this is mocking the real behavior
       mockLogoutUser.mockRejectedValue({ status: 401 });
@@ -240,7 +241,7 @@ describe("ProfileDropdown", () => {
   });
 
   describe("handles error in logout process", () => {
-    mockAuthUser.mockReturnValue(testUser);
+    mockAuthUser(testUser);
     const testError = {
       status: 500,
       message: "bad error",

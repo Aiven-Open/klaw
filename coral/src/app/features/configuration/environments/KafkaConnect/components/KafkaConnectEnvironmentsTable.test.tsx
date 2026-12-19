@@ -1,11 +1,13 @@
+import {
+  createMockAuthUser,
+  mockAuthUser,
+} from "src/services/test-utils/mock-auth";
 import { cleanup, screen, within } from "@testing-library/react";
 import KafkaConnectEnvironmentsTable from "src/app/features/configuration/environments/KafkaConnect/components/KafkaConnectEnvironmentsTable";
 import { createMockEnvironmentDTO } from "src/domain/environment/environment-test-helper";
 import { Environment } from "src/domain/environment/environment-types";
 import { mockIntersectionObserver } from "src/services/test-utils/mock-intersection-observer";
 import { customRender } from "src/services/test-utils/render-with-wrappers";
-import { UseAuthContext } from "src/app/context-provider/AuthProvider";
-import { testAuthUser } from "src/domain/auth-user/auth-user-test-helper";
 
 const TEST_UPDATE_TIME = "14-Sep-2023 12:30:38 UTC";
 
@@ -44,13 +46,10 @@ const mockEnvironments: Environment[] = [
 
 const tableRowHeader = ["Environment", "Cluster", "Tenant", "Status"];
 
-let mockAuthUserContext: UseAuthContext = {
-  ...testAuthUser,
-  isSuperAdminUser: false,
-};
-jest.mock("src/app/context-provider/AuthProvider", () => ({
-  useAuthContext: () => mockAuthUserContext,
-}));
+jest.mock("src/app/context-provider/AuthProvider");
+
+// default mock user for all renders; individual blocks override via mockAuthUser(...)
+mockAuthUser();
 
 describe("KafkaConnectEnvironmentsTable.tsx", () => {
   describe("shows empty state correctly", () => {
@@ -186,7 +185,7 @@ describe("KafkaConnectEnvironmentsTable.tsx", () => {
     ];
 
     it("shows a row with edit link for superadmin user", () => {
-      mockAuthUserContext = { ...testAuthUser, isSuperAdminUser: true };
+      mockAuthUser(createMockAuthUser({ isSuperAdminUser: true }));
       customRender(
         <KafkaConnectEnvironmentsTable
           environments={mockEnvironments}
@@ -208,7 +207,7 @@ describe("KafkaConnectEnvironmentsTable.tsx", () => {
     });
 
     it("does not show the colum for user", () => {
-      mockAuthUserContext = { ...testAuthUser, isSuperAdminUser: false };
+      mockAuthUser(createMockAuthUser({ isSuperAdminUser: false }));
       customRender(
         <KafkaConnectEnvironmentsTable
           environments={mockEnvironments}

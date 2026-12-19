@@ -3,11 +3,11 @@ import add from "@aivenio/aquarium/dist/src/icons/add";
 import { useNavigate } from "react-router-dom";
 import PreviewBanner from "src/app/components/PreviewBanner";
 import BrowseTopics from "src/app/features/topics/browse/BrowseTopics";
-import { useAuthContext } from "src/app/context-provider/AuthProvider";
+import { useAuthenticatedUser } from "src/app/context-provider/AuthProvider";
 
 const Topics = () => {
   const navigate = useNavigate();
-  const { isSuperAdminUser } = useAuthContext();
+  const { isSuperAdminUser } = useAuthenticatedUser();
 
   return (
     <>
@@ -15,6 +15,7 @@ const Topics = () => {
       <PageHeader
         title={"Topics"}
         primaryAction={
+          // superadmins don't request new topics via this button
           !isSuperAdminUser
             ? {
                 text: "Request new topic",

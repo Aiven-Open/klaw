@@ -9,7 +9,7 @@ import {
 import logOut from "@aivenio/aquarium/dist/src/icons/logOut";
 import user from "@aivenio/aquarium/dist/src/icons/user";
 import { useNavigate } from "react-router-dom";
-import { useAuthContext } from "src/app/context-provider/AuthProvider";
+import { useAuthenticatedUser } from "src/app/context-provider/AuthProvider";
 import classes from "src/app/layout/header/ProfileDropdown.module.css";
 import { logoutUser } from "src/domain/auth-user";
 import { redirectUserToOriginalKlawUrl } from "src/services/redirect-user-to-original-klaw-url";
@@ -41,7 +41,7 @@ const menuItems: MenuItem[] = [
 const LOGOUT_KEY = "logout";
 function ProfileDropdown() {
   const navigate = useNavigate();
-  const authUser = useAuthContext();
+  const authUser = useAuthenticatedUser();
   const [toast, dismiss] = useToastContext();
 
   function onDropdownClick(actionKey: React.Key) {

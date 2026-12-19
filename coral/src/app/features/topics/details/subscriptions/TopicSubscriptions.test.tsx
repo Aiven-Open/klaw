@@ -1,3 +1,4 @@
+import { mockAuthUser } from "src/services/test-utils/mock-auth";
 import {
   cleanup,
   screen,
@@ -53,10 +54,10 @@ const mockAuthUserReturnValue = {
   username: "Kvothe",
 };
 
-const mockAuthUser = jest.fn();
-jest.mock("src/app/context-provider/AuthProvider", () => ({
-  useAuthContext: () => mockAuthUser(),
-}));
+jest.mock("src/app/context-provider/AuthProvider");
+
+// default mock user for all renders; individual blocks override via mockAuthUser(...)
+mockAuthUser();
 
 jest.mock("react-router-dom", () => ({
   ...jest.requireActual("react-router-dom"),
@@ -239,7 +240,7 @@ describe("TopicSubscriptions.tsx", () => {
   beforeEach(async () => {
     mockIntersectionObserver();
     mockGetTeams.mockResolvedValue(mockedTeamsResponse);
-    mockAuthUser.mockReturnValue(mockAuthUserReturnValue);
+    mockAuthUser(mockAuthUserReturnValue);
 
     customRender(<TopicSubscriptions />, {
       memoryRouter: true,
