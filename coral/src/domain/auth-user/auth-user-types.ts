@@ -39,4 +39,10 @@ type AuthUser = {
   permissions: Record<Permission, boolean>;
 };
 
-export type { AuthUser, Permission };
+/**
+ * What components may see of the authenticated user. `permissions` is NOT
+ * included, use `usePermission()` / `usePermissions()` for permission checks.
+ */
+type AuthenticatedUser = Omit<AuthUser, "permissions">;
+
+export type { AuthUser, AuthenticatedUser, Permission };

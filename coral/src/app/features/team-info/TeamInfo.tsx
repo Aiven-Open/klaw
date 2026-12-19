@@ -1,9 +1,9 @@
 import { Box, Typography } from "@aivenio/aquarium";
-import { useAuthContext } from "src/app/context-provider/AuthProvider";
+import { useAuthenticatedUser } from "src/app/context-provider/AuthProvider";
 import { SwitchTeamsDropdown } from "src/app/features/team-info/SwitchTeamsDropdown";
 
 function TeamInfo() {
-  const authUser = useAuthContext();
+  const authUser = useAuthenticatedUser();
 
   function renderTeamData() {
     if (!authUser) {

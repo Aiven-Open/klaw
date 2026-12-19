@@ -1,7 +1,10 @@
 import { useToast } from "@aivenio/aquarium";
-import { JSX, useEffect } from "react";
+import { JSX, useEffect, useRef } from "react";
 import { Navigate, RouteObject, useParams } from "react-router-dom";
-import { useAuthContext } from "src/app/context-provider/AuthProvider";
+import {
+  useAuthenticatedUser,
+  usePermission,
+} from "src/app/context-provider/AuthProvider";
 import {
   Routes,
   APPROVALS_TAB_ID_INTO_PATH,
@@ -34,6 +37,7 @@ type PrivateRouteArgs = {
   element: JSX.Element;
   permission: Permission;
   redirectUnauthorized: Routes;
+  redirectLabel: string;
   children?: RouteObject[];
 };
 
@@ -121,24 +125,30 @@ const PrivateRoute = ({
   children,
   permission,
   redirectUnauthorized,
+  redirectLabel,
 }: {
   children: React.ReactNode;
   permission: Permission;
   redirectUnauthorized: Routes;
+  redirectLabel: string;
 }) => {
-  const { permissions } = useAuthContext();
+  // static key -> usePermission, not usePermissions()
+  const isAuthorized = usePermission(permission);
   const toast = useToast();
-  const isAuthorized = permissions[permission];
+  // capture the full attempted URL at first render — by the time the effect
+  // runs, <Navigate> may already have changed window.location
+  const attemptedUrl = useRef(window.location.href).current;
+  // StrictMode double-invokes effects in dev — toast only once per mount
+  const toastShown = useRef(false);
 
   useEffect(() => {
-    if (!isAuthorized) {
+    if (!isAuthorized && !toastShown.current) {
+      toastShown.current = true;
       toast({
-        message: `Not authorized`,
+        message: `Not authorized to visit ${attemptedUrl} — redirected to ${redirectLabel}`,
         position: "bottom-left",
         variant: "danger",
       });
-
-      return;
     }
   }, []);
 
@@ -154,6 +164,7 @@ function createPrivateRoute({
   element,
   permission,
   redirectUnauthorized,
+  redirectLabel,
   children,
 }: PrivateRouteArgs) {
   return {
@@ -162,6 +173,7 @@ function createPrivateRoute({
       <PrivateRoute
         permission={permission}
         redirectUnauthorized={redirectUnauthorized}
+        redirectLabel={redirectLabel}
       >
         {element}
       </PrivateRoute>
@@ -181,7 +193,9 @@ const SuperadminRoute = ({
   showNotFound?: boolean;
   removeChildren?: boolean;
 }) => {
-  const { isSuperAdminUser } = useAuthContext();
+  // superadmin-only route: redirects superadmins to the Angular app (interim,
+  // goes away when the Angular app is removed)
+  const { isSuperAdminUser } = useAuthenticatedUser();
   const routeParams = useParams();
 
   const redirectStaticPart = redirectSuperAdmin.split(":")[0];
@@ -264,6 +278,7 @@ function filteredRoutesForSuperAdmin(
 }
 
 export {
+  PrivateRoute,
   createPrivateRoute,
   createRouteBehindFeatureFlag,
   filteredRoutesForSuperAdmin,

@@ -62,6 +62,22 @@ We use [Jest](hhttps://jestjs.io/docs/) as test runner in Frontend in general an
 
 To enable us to test the DOM, we use the standard [JSDOM](https://github.com/jsdom/jsdom) of Jest as environment. Additionally, we use the `@testing-library/jest-dom` library, which provides a set of custom jest matchers (e.g. `.toBeEnabled()` or `.toBeChecked()`) to extend the jest matcher. You should use them for your assertions. These will make your tests more declarative, clear to read and to maintain.
 
+### Mocking auth / permissions
+
+Components read auth via `useAuthenticatedUser` / `usePermissions` / `usePermission`
+(see [Permission handling](permission-handling.md)). In tests, mock the module once per
+file and set the user with the typesafe helper:
+
+```ts
+jest.mock("src/app/context-provider/AuthProvider");
+import { mockAuthUser } from "src/services/test-utils/mock-auth";
+
+mockAuthUser({ isSuperAdminUser: false, permissions: { requestItems: true } });
+```
+
+`mockAuthUser` (in `src/services/test-utils/mock-auth.ts`) sets all three hooks
+consistently and defaults to `testAuthUser` with all permissions `false`.
+
 ### user-events
 
 🔗 [user-events - official documentation](https://github.com/testing-library/user-event/)
