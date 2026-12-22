@@ -47,7 +47,6 @@ function DisabledButtonTooltip({
           onMouseLeave={toggleTooltip}
           onFocus={toggleTooltip}
           onBlur={toggleTooltip}
-          // eslint-disable-next-line @typescript-eslint/no-empty-function
           onClick={() => {}}
         >
           {children}

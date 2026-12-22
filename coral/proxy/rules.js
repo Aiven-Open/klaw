@@ -64,7 +64,6 @@ function isPrintableRequest(request) {
   return !locationsToFilterOut.some((location) => request.startsWith(location));
 }
 
-// eslint-disable-next-line no-undef
 module.exports = {
   buildProxyRulesConfig,
   getAllRules,

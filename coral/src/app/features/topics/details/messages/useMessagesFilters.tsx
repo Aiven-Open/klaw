@@ -11,8 +11,7 @@ interface FilterErrors {
 const defaultOffsets = ["5", "25", "50", "custom", "range"] as const;
 type DefaultOffset = (typeof defaultOffsets)[number];
 
-const fetchModeTypes = ["default", "custom", "range"] as const;
-type TopicMessagesFetchModeTypes = (typeof fetchModeTypes)[number];
+type TopicMessagesFetchModeTypes = "default" | "custom" | "range";
 
 const NAMES = {
   defaultOffset: "defaultOffset",
