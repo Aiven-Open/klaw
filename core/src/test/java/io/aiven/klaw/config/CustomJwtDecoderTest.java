@@ -1,35 +1,176 @@
 package io.aiven.klaw.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.JWSObject;
 import com.nimbusds.jose.Payload;
-import io.jsonwebtoken.Jwts;
+import com.nimbusds.jose.crypto.MACSigner;
+import com.nimbusds.jose.crypto.RSASSASigner;
+import com.nimbusds.jose.jwk.JWKSet;
+import com.nimbusds.jose.jwk.RSAKey;
+import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
+import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
+import com.nimbusds.jose.util.Base64URL;
+import com.nimbusds.jwt.JWTClaimsSet;
+import com.nimbusds.jwt.PlainJWT;
+import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.UUID;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.security.oauth2.client.registration.ClientRegistration;
+import org.springframework.security.oauth2.core.AuthorizationGrantType;
+import org.springframework.security.oauth2.jwt.BadJwtException;
 import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.test.context.junit.jupiter.SpringExtension;
+import org.springframework.security.oauth2.jwt.JwtValidationException;
 
-@ExtendWith(SpringExtension.class)
 public class CustomJwtDecoderTest {
 
-  CustomJwtDecoder customJwtDecoder;
+  private static final String ISSUER = "https://keycloak.example.com/auth/realms/klaw";
+  private static final String CLIENT_ID = "klaw-client";
+  private static final ObjectMapper MAPPER = new ObjectMapper();
+
+  private static RSAKey signingKey;
+  private static RSAKey otherKey;
+
+  private ClientRegistration registration;
+  private CustomJwtDecoder customJwtDecoder;
+
+  @BeforeAll
+  static void generateKeys() throws Exception {
+    signingKey = new RSAKeyGenerator(2048).keyID("kid-1").generate();
+    otherKey = new RSAKeyGenerator(2048).keyID("kid-1").generate();
+  }
 
   @BeforeEach
-  public void setUp() throws Exception {
-    customJwtDecoder = new CustomJwtDecoder();
+  public void setUp() {
+    registration = clientRegistration("https://keycloak.example.com/certs");
+    customJwtDecoder =
+        new CustomJwtDecoder(
+            new ImmutableJWKSet<>(new JWKSet(signingKey.toPublicJWK())),
+            CustomJwtDecoder.defaultValidator(registration));
   }
 
   @Test
-  public void decode() {
-    Jwt jwt = customJwtDecoder.decode(getSampleToken());
-    assertThat(jwt.getClaims()).hasSize(6);
-    assertThat(jwt.getClaims()).containsKeys("name", "email", "sub", "jti", "iat", "exp");
+  public void decodeValidSignedToken() throws Exception {
+    Jwt jwt = customJwtDecoder.decode(sign(json(validClaims()), signingKey));
+
+    assertThat(jwt.getSubject()).isEqualTo("jane");
     assertThat(jwt.getClaims()).containsEntry("name", "Jane Doe");
+    assertThat(jwt.getExpiresAt()).isAfter(Instant.now());
+    assertThat(jwt.getIssuedAt()).isBeforeOrEqualTo(Instant.now());
+  }
+
+  @Test
+  public void decodeSignedTokenWithDuplicateClaims() throws Exception {
+    // Keycloak 10.x may emit duplicate claim names (KEYCLOAK-14309), the reason this decoder exists
+    long now = Instant.now().getEpochSecond();
+    String payload =
+        """
+        {"iss":"%s","aud":"%s","sub":"first","iat":%d,"exp":%d,"name":"Jane Doe","sub":"jane"}"""
+            .formatted(ISSUER, CLIENT_ID, now, now + 300);
+
+    Jwt jwt = customJwtDecoder.decode(sign(payload, signingKey));
+
+    assertThat(jwt.getSubject()).isEqualTo("jane");
+  }
+
+  @Test
+  public void rejectsTokenSignedWithUnknownKey() throws Exception {
+    String forged = sign(json(validClaims()), otherKey);
+
+    assertThatThrownBy(() -> customJwtDecoder.decode(forged))
+        .isInstanceOf(BadJwtException.class)
+        .hasMessageContaining("Invalid signature");
+  }
+
+  @Test
+  public void rejectsUnsignedToken() throws Exception {
+    String unsigned = new PlainJWT(JWTClaimsSet.parse(validClaims())).serialize();
+
+    assertThatThrownBy(() -> customJwtDecoder.decode(unsigned))
+        .isInstanceOf(BadJwtException.class)
+        .hasMessageContaining("only signed JWTs are accepted");
+  }
+
+  @Test
+  public void rejectsTokenWithTamperedPayload() throws Exception {
+    String[] parts = sign(json(validClaims()), signingKey).split("\\.");
+    Map<String, Object> tampered = validClaims();
+    tampered.put("sub", "superadmin");
+    String token = parts[0] + "." + Base64URL.encode(json(tampered)) + "." + parts[2];
+
+    assertThatThrownBy(() -> customJwtDecoder.decode(token))
+        .isInstanceOf(BadJwtException.class)
+        .hasMessageContaining("Invalid signature");
+  }
+
+  @Test
+  public void rejectsHmacTokenUsingPublicKeyAsSecret() throws Exception {
+    // algorithm confusion: HS256 signed with the RSA public key bytes
+    byte[] secret = signingKey.toPublicJWK().toRSAPublicKey().getEncoded();
+    JWSObject jws =
+        new JWSObject(
+            new JWSHeader.Builder(JWSAlgorithm.HS256).keyID("kid-1").build(),
+            new Payload(json(validClaims())));
+    jws.sign(new MACSigner(secret));
+
+    assertThatThrownBy(() -> customJwtDecoder.decode(jws.serialize()))
+        .isInstanceOf(BadJwtException.class)
+        .hasMessageContaining("no matching key");
+  }
+
+  @Test
+  public void rejectsExpiredToken() throws Exception {
+    Map<String, Object> claims = validClaims();
+    Instant past = Instant.now().minus(1, ChronoUnit.HOURS);
+    claims.put("iat", past.minus(5, ChronoUnit.MINUTES).getEpochSecond());
+    claims.put("exp", past.getEpochSecond());
+
+    assertThatThrownBy(() -> customJwtDecoder.decode(sign(json(claims), signingKey)))
+        .isInstanceOf(JwtValidationException.class)
+        .hasMessageContaining("expired");
+  }
+
+  @Test
+  public void rejectsTokenWithWrongIssuer() throws Exception {
+    Map<String, Object> claims = validClaims();
+    claims.put("iss", "https://attacker.example.com/realms/klaw");
+
+    assertThatThrownBy(() -> customJwtDecoder.decode(sign(json(claims), signingKey)))
+        .isInstanceOf(JwtValidationException.class)
+        .hasMessageContaining("iss");
+  }
+
+  @Test
+  public void rejectsTokenWithWrongAudience() throws Exception {
+    Map<String, Object> claims = validClaims();
+    claims.put("aud", "some-other-client");
+
+    assertThatThrownBy(() -> customJwtDecoder.decode(sign(json(claims), signingKey)))
+        .isInstanceOf(JwtValidationException.class)
+        .hasMessageContaining("aud");
+  }
+
+  @Test
+  public void rejectsMalformedToken() {
+    assertThatThrownBy(() -> customJwtDecoder.decode("not-a-jwt"))
+        .isInstanceOf(BadJwtException.class);
+  }
+
+  @Test
+  public void factoryRequiresJwkSetUri() {
+    ClientRegistration noJwks = clientRegistration(null);
+
+    assertThatThrownBy(() -> new CustomJwtDecoder.CustomJwtDecoderFactory().createDecoder(noJwks))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("JwkSet URI");
   }
 
   @Test
@@ -39,15 +180,43 @@ public class CustomJwtDecoderTest {
     assertThat(jsonMap.size()).isEqualTo(13); // ignores duplicates
   }
 
-  private String getSampleToken() {
-    return Jwts.builder()
-        .claim("name", "Jane Doe")
-        .claim("email", "jane@example.com")
-        .subject("jane")
-        .id(UUID.randomUUID().toString())
-        .issuedAt(new Date())
-        .expiration(Date.from(new Date().toInstant().plus(5, ChronoUnit.DAYS)))
-        .compact();
+  private static ClientRegistration clientRegistration(String jwkSetUri) {
+    return ClientRegistration.withRegistrationId("keycloak")
+        .clientId(CLIENT_ID)
+        .clientSecret("secret")
+        .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
+        .redirectUri("{baseUrl}/login/oauth2/code/{registrationId}")
+        .scope("openid")
+        .authorizationUri(ISSUER + "/protocol/openid-connect/auth")
+        .tokenUri(ISSUER + "/protocol/openid-connect/token")
+        .jwkSetUri(jwkSetUri)
+        .issuerUri(ISSUER)
+        .build();
+  }
+
+  private static Map<String, Object> validClaims() {
+    Instant now = Instant.now();
+    Map<String, Object> claims = new LinkedHashMap<>();
+    claims.put("iss", ISSUER);
+    claims.put("aud", CLIENT_ID);
+    claims.put("sub", "jane");
+    claims.put("name", "Jane Doe");
+    claims.put("iat", now.getEpochSecond());
+    claims.put("exp", now.plus(5, ChronoUnit.MINUTES).getEpochSecond());
+    return claims;
+  }
+
+  private static String json(Map<String, Object> claims) throws Exception {
+    return MAPPER.writeValueAsString(claims);
+  }
+
+  private static String sign(String payloadJson, RSAKey key) throws Exception {
+    JWSObject jws =
+        new JWSObject(
+            new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(key.getKeyID()).build(),
+            new Payload(payloadJson));
+    jws.sign(new RSASSASigner(key));
+    return jws.serialize();
   }
 
   // number of keys 14, with duplicate key (sub)
