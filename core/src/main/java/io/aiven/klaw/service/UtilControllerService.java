@@ -617,6 +617,11 @@ public class UtilControllerService implements InitializingBean {
     boolean isInternalServiceCall =
         commonUtilsService.isValidInternalServiceToken(authorizationHeader);
 
+    if (!commonUtilsService.isHighAvailabilityEnabled()) {
+      log.warn("Attempt to reset cache when High Availability is not enabled");
+      return ApiResponse.NOT_AUTHORIZED;
+    }
+
     if (isInternalServiceCall) {
       log.info("Reset cache triggered by internal service on instance {}", resetEntityCache);
     } else {

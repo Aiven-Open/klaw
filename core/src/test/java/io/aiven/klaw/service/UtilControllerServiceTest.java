@@ -53,6 +53,7 @@ public class UtilControllerServiceTest {
   @Test
   public void resetCache() {
     ResetEntityCache resetEntityCache = utilMethods.getResetEntityCache();
+    when(commonUtilsService.isHighAvailabilityEnabled()).thenReturn(true);
     when(handleDbRequests.getUsersInfo(anyString())).thenReturn(userInfo);
     when(mailService.getUserName(any())).thenReturn("testuser");
     when(commonUtilsService.isNotAuthorizedUser(userDetails, PermissionType.UPDATE_SERVERCONFIG))
@@ -77,6 +78,8 @@ public class UtilControllerServiceTest {
   @Test
   public void resetCacheWithInternalServiceToken() {
     ResetEntityCache resetEntityCache = utilMethods.getResetEntityCache();
+    when(commonUtilsService.isHighAvailabilityEnabled()).thenReturn(true);
+    when(commonUtilsService.isValidInternalServiceToken("Bearer valid-token")).thenReturn(true);
     when(commonUtilsService.isValidInternalServiceToken("Bearer valid-token")).thenReturn(true);
     ApiResponse apiResponse =
         utilControllerService.resetCache(resetEntityCache, "Bearer valid-token");
