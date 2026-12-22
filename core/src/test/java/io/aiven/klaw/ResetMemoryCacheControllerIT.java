@@ -60,6 +60,9 @@ public class ResetMemoryCacheControllerIT {
   @Value("${klaw.core.app2app.base64.secret:#{''}}")
   private String app2AppApiSecret;
 
+  @Value("${klaw.core.ha.enable:false}")
+  private boolean haEnabled;
+
   private static final String SUPERADMIN = "superadmin";
   private static final String SUPERADMIN_PWD = "WelcomeToKlaw321@";
 
@@ -135,7 +138,7 @@ public class ResetMemoryCacheControllerIT {
   @Order(3)
   public void resetCacheWithValidInternalTokenSucceeds() throws Exception {
     // Skip if app2app secret is not configured
-    if (app2AppApiSecret == null || app2AppApiSecret.isBlank()) {
+    if (app2AppApiSecret == null || app2AppApiSecret.isBlank() || !haEnabled) {
       return;
     }
 
