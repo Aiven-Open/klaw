@@ -13,6 +13,7 @@ import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.jwk.source.JWKSourceBuilder;
 import com.nimbusds.jose.proc.JWSVerificationKeySelector;
 import com.nimbusds.jose.proc.SecurityContext;
+import com.nimbusds.jose.util.DefaultResourceRetriever;
 import com.nimbusds.jwt.JWT;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.JWTParser;
@@ -21,11 +22,15 @@ import java.net.MalformedURLException;
 import java.net.URI;
 import java.security.Key;
 import java.text.ParseException;
+import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.oauth2.client.oidc.authentication.OidcIdTokenValidator;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
@@ -54,15 +59,32 @@ class CustomJwtDecoder implements JwtDecoder {
 
   public static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
-  // Same default as Spring's OidcIdTokenDecoderFactory
-  static final JWSAlgorithm DEFAULT_JWS_ALGORITHM = JWSAlgorithm.RS256;
+  // Asymmetric signature algorithms Keycloak can be configured with. HMAC and "none" are never
+  // accepted, which also rules out algorithm confusion with the public JWKS keys.
+  static final Set<JWSAlgorithm> ACCEPTED_JWS_ALGORITHMS;
+
+  static {
+    Set<JWSAlgorithm> algorithms = new HashSet<>(JWSAlgorithm.Family.RSA);
+    algorithms.addAll(JWSAlgorithm.Family.EC);
+    ACCEPTED_JWS_ALGORITHMS = Collections.unmodifiableSet(algorithms);
+  }
+
+  // Nimbus defaults to 500 ms, too short for a busy identity provider
+  static final int JWKS_HTTP_TIMEOUT_MS = 5000;
 
   private final JWSVerificationKeySelector<SecurityContext> keySelector;
   private final OAuth2TokenValidator<Jwt> validator;
   private final DefaultJWSVerifierFactory verifierFactory = new DefaultJWSVerifierFactory();
 
   static class CustomJwtDecoderFactory implements JwtDecoderFactory<ClientRegistration> {
+    // Spring calls createDecoder on every login; reuse decoders so the JWK set cache is kept
+    private final Map<String, JwtDecoder> decoders = new ConcurrentHashMap<>();
+
     public JwtDecoder createDecoder(ClientRegistration reg) {
+      return decoders.computeIfAbsent(reg.getRegistrationId(), id -> buildDecoder(reg));
+    }
+
+    private static JwtDecoder buildDecoder(ClientRegistration reg) {
       String jwkSetUri = reg.getProviderDetails().getJwkSetUri();
       if (!StringUtils.hasText(jwkSetUri)) {
         throw new IllegalStateException(
@@ -72,7 +94,13 @@ class CustomJwtDecoder implements JwtDecoder {
       }
       try {
         JWKSource<SecurityContext> jwkSource =
-            JWKSourceBuilder.create(URI.create(jwkSetUri).toURL()).build();
+            JWKSourceBuilder.create(
+                    URI.create(jwkSetUri).toURL(),
+                    new DefaultResourceRetriever(
+                        JWKS_HTTP_TIMEOUT_MS,
+                        JWKS_HTTP_TIMEOUT_MS,
+                        JWKSourceBuilder.DEFAULT_HTTP_SIZE_LIMIT))
+                .build();
         return new CustomJwtDecoder(jwkSource, defaultValidator(reg));
       } catch (MalformedURLException e) {
         throw new IllegalStateException("Invalid JwkSet URI: " + jwkSetUri, e);
@@ -86,7 +114,7 @@ class CustomJwtDecoder implements JwtDecoder {
   }
 
   CustomJwtDecoder(JWKSource<SecurityContext> jwkSource, OAuth2TokenValidator<Jwt> validator) {
-    this.keySelector = new JWSVerificationKeySelector<>(DEFAULT_JWS_ALGORITHM, jwkSource);
+    this.keySelector = new JWSVerificationKeySelector<>(ACCEPTED_JWS_ALGORITHMS, jwkSource);
     this.validator = validator;
   }
 

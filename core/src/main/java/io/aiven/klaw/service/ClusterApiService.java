@@ -37,10 +37,10 @@ import io.aiven.klaw.model.response.ServiceAccountDetails;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.SignatureAlgorithm;
 import jakarta.annotation.PostConstruct;
-import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.security.Key;
 import java.security.KeyManagementException;
 import java.security.KeyStore;
@@ -79,6 +79,7 @@ import org.apache.hc.core5.ssl.SSLContextBuilder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.core.io.DefaultResourceLoader;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -108,6 +109,7 @@ public class ClusterApiService {
 
   @Autowired private ManageDatabase manageDatabase;
 
+  // Optional client certificate presented on outbound HTTPS connections (mutual TLS)
   @Value("${server.ssl.key-store:null}")
   private String keyStore;
 
@@ -117,13 +119,19 @@ public class ClusterApiService {
   @Value("${server.ssl.key-store-type:JKS}")
   private String keyStoreType;
 
-  @Value("${server.ssl.trust-store:null}")
+  @Value("${server.ssl.key-password:null}")
+  private String keyPwd;
+
+  // Truststore used to verify servers on outbound HTTPS connections (cluster-api, other Klaw
+  // instances). Deliberately separate from server.ssl.trust-store, which Spring Boot uses to verify
+  // client certificates on the embedded server. When not set, the JVM default truststore is used.
+  @Value("${klaw.ssl.outbound.trust-store:null}")
   private String trustStore;
 
-  @Value("${server.ssl.trust-store-password:null}")
+  @Value("${klaw.ssl.outbound.trust-store-password:null}")
   private String trustStorePwd;
 
-  @Value("${server.ssl.trust-store-type:JKS}")
+  @Value("${klaw.ssl.outbound.trust-store-type:JKS}")
   private String trustStoreType;
 
   // Disables certificate and hostname verification for outbound HTTPS calls. Insecure, only
@@ -1216,21 +1224,19 @@ public class ClusterApiService {
     }
   }
 
-  // to connect to cluster api if https
+  // to connect to cluster api and other Klaw instances over https
   @PostConstruct
   private void setKwSSLContext() {
-    if (isConfigured(keyStore)) {
-      try {
-        requestFactory = buildSslRequestFactory();
-      } catch (NoSuchAlgorithmException
-          | KeyStoreException
-          | CertificateException
-          | UnrecoverableKeyException
-          | IOException
-          | KeyManagementException e) {
-        log.error("Exception: ", e);
-        throw new RuntimeException(e);
-      }
+    try {
+      requestFactory = buildSslRequestFactory();
+    } catch (NoSuchAlgorithmException
+        | KeyStoreException
+        | CertificateException
+        | UnrecoverableKeyException
+        | IOException
+        | KeyManagementException e) {
+      log.error("Exception: ", e);
+      throw new RuntimeException(e);
     }
   }
 
@@ -1241,10 +1247,12 @@ public class ClusterApiService {
           UnrecoverableKeyException,
           IOException,
           KeyManagementException {
-    SSLContextBuilder builder =
-        SSLContextBuilder.create()
-            .loadKeyMaterial(
-                getStore(keyStorePwd, keyStore, keyStoreType), keyStorePwd.toCharArray());
+    SSLContextBuilder builder = SSLContextBuilder.create();
+    if (isConfigured(keyStore)) {
+      String keyPassword = isConfigured(keyPwd) ? keyPwd : keyStorePwd;
+      builder.loadKeyMaterial(
+          loadStore(keyStore, keyStorePwd, keyStoreType), toPassword(keyPassword));
+    }
     SSLConnectionSocketFactory sslsf;
     if (insecureSkipVerification) {
       log.warn(
@@ -1255,7 +1263,7 @@ public class ClusterApiService {
       sslsf = new SSLConnectionSocketFactory(builder.build(), NoopHostnameVerifier.INSTANCE);
     } else {
       if (isConfigured(trustStore)) {
-        builder.loadTrustMaterial(getStore(trustStorePwd, trustStore, trustStoreType), null);
+        builder.loadTrustMaterial(loadStore(trustStore, trustStorePwd, trustStoreType), null);
       } else {
         // fall back to the JVM default truststore
         builder.loadTrustMaterial((KeyStore) null, null);
@@ -1280,13 +1288,19 @@ public class ClusterApiService {
     return value != null && !value.isBlank() && !value.equals("null");
   }
 
-  protected KeyStore getStore(String secret, String storeLoc, String storeType)
-      throws KeyStoreException, IOException, CertificateException, NoSuchAlgorithmException {
+  private static char[] toPassword(String value) {
+    return isConfigured(value) ? value.toCharArray() : null;
+  }
 
-    File key = ResourceUtils.getFile(storeLoc);
+  // Supports plain file paths as well as Spring resource locations (classpath:, file:)
+  private static KeyStore loadStore(String location, String secret, String storeType)
+      throws KeyStoreException, IOException, CertificateException, NoSuchAlgorithmException {
     final KeyStore store = KeyStore.getInstance(storeType);
-    try (InputStream inputStream = new FileInputStream(key)) {
-      store.load(inputStream, isConfigured(secret) ? secret.toCharArray() : null);
+    try (InputStream inputStream =
+        ResourceUtils.isUrl(location)
+            ? new DefaultResourceLoader().getResource(location).getInputStream()
+            : Files.newInputStream(Path.of(location))) {
+      store.load(inputStream, toPassword(secret));
     }
     return store;
   }

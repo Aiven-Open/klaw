@@ -8,10 +8,14 @@ import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
 import com.nimbusds.jose.JWSObject;
 import com.nimbusds.jose.Payload;
+import com.nimbusds.jose.crypto.ECDSASigner;
 import com.nimbusds.jose.crypto.MACSigner;
 import com.nimbusds.jose.crypto.RSASSASigner;
+import com.nimbusds.jose.jwk.Curve;
+import com.nimbusds.jose.jwk.ECKey;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
+import com.nimbusds.jose.jwk.gen.ECKeyGenerator;
 import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
 import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
 import com.nimbusds.jose.util.Base64URL;
@@ -20,6 +24,7 @@ import com.nimbusds.jwt.PlainJWT;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -38,6 +43,7 @@ public class CustomJwtDecoderTest {
 
   private static RSAKey signingKey;
   private static RSAKey otherKey;
+  private static ECKey ecSigningKey;
 
   private ClientRegistration registration;
   private CustomJwtDecoder customJwtDecoder;
@@ -46,6 +52,7 @@ public class CustomJwtDecoderTest {
   static void generateKeys() throws Exception {
     signingKey = new RSAKeyGenerator(2048).keyID("kid-1").generate();
     otherKey = new RSAKeyGenerator(2048).keyID("kid-1").generate();
+    ecSigningKey = new ECKeyGenerator(Curve.P_256).keyID("kid-ec").generate();
   }
 
   @BeforeEach
@@ -53,7 +60,8 @@ public class CustomJwtDecoderTest {
     registration = clientRegistration("https://keycloak.example.com/certs");
     customJwtDecoder =
         new CustomJwtDecoder(
-            new ImmutableJWKSet<>(new JWKSet(signingKey.toPublicJWK())),
+            new ImmutableJWKSet<>(
+                new JWKSet(List.of(signingKey.toPublicJWK(), ecSigningKey.toPublicJWK()))),
             CustomJwtDecoder.defaultValidator(registration));
   }
 
@@ -65,6 +73,38 @@ public class CustomJwtDecoderTest {
     assertThat(jwt.getClaims()).containsEntry("name", "Jane Doe");
     assertThat(jwt.getExpiresAt()).isAfter(Instant.now());
     assertThat(jwt.getIssuedAt()).isBeforeOrEqualTo(Instant.now());
+  }
+
+  @Test
+  public void decodeTokenSignedWithOtherRsaAlgorithms() throws Exception {
+    for (JWSAlgorithm alg : List.of(JWSAlgorithm.RS512, JWSAlgorithm.PS256)) {
+      JWSObject jws =
+          new JWSObject(
+              new JWSHeader.Builder(alg).keyID(signingKey.getKeyID()).build(),
+              new Payload(json(validClaims())));
+      jws.sign(new RSASSASigner(signingKey));
+
+      assertThat(customJwtDecoder.decode(jws.serialize()).getSubject()).isEqualTo("jane");
+    }
+  }
+
+  @Test
+  public void decodeTokenSignedWithEcKey() throws Exception {
+    JWSObject jws =
+        new JWSObject(
+            new JWSHeader.Builder(JWSAlgorithm.ES256).keyID(ecSigningKey.getKeyID()).build(),
+            new Payload(json(validClaims())));
+    jws.sign(new ECDSASigner(ecSigningKey));
+
+    assertThat(customJwtDecoder.decode(jws.serialize()).getSubject()).isEqualTo("jane");
+  }
+
+  @Test
+  public void factoryReusesDecoderPerClientRegistration() {
+    CustomJwtDecoder.CustomJwtDecoderFactory factory =
+        new CustomJwtDecoder.CustomJwtDecoderFactory();
+
+    assertThat(factory.createDecoder(registration)).isSameAs(factory.createDecoder(registration));
   }
 
   @Test

@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.KeyStore;
+import java.security.UnrecoverableKeyException;
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLHandshakeException;
@@ -63,8 +64,13 @@ class SslContextConfigTest {
   }
 
   private SslContextConfig config(String trustStore, boolean insecure) {
+    return config(KEYSTORE, trustStore, insecure);
+  }
+
+  private SslContextConfig config(String keyStore, String trustStore, boolean insecure) {
     SslContextConfig config = new SslContextConfig();
-    ReflectionTestUtils.setField(config, "keyStore", KEYSTORE);
+    ReflectionTestUtils.setField(config, "keyStore", keyStore);
+    ReflectionTestUtils.setField(config, "keyPwd", "null");
     ReflectionTestUtils.setField(config, "keyStorePwd", PASSWORD);
     ReflectionTestUtils.setField(config, "keyStoreType", "PKCS12");
     ReflectionTestUtils.setField(config, "trustStore", trustStore);
@@ -102,5 +108,46 @@ class SslContextConfigTest {
     HttpComponentsClientHttpRequestFactory factory = config("null", true).buildSslRequestFactory();
 
     assertThat(new RestTemplate(factory).getForObject(url, String.class)).isEqualTo("ok");
+  }
+
+  @Test
+  void verifiesServerWhenNoClientKeyStoreConfigured() throws Exception {
+    // the request factory must exist without server.ssl.key-store, previously it was null
+    SslContextConfig config = config("null", "null", false);
+    config.afterPropertiesSet();
+    HttpComponentsClientHttpRequestFactory factory = config.getClientHttpRequestFactory();
+
+    assertThat(factory).isNotNull();
+    assertThatThrownBy(() -> new RestTemplate(factory).getForObject(url, String.class))
+        .isInstanceOf(ResourceAccessException.class)
+        .hasCauseInstanceOf(SSLHandshakeException.class);
+  }
+
+  @Test
+  void insecureSkipVerificationWorksWithoutClientKeyStore() throws Exception {
+    HttpComponentsClientHttpRequestFactory factory =
+        config("null", "null", true).buildSslRequestFactory();
+
+    assertThat(new RestTemplate(factory).getForObject(url, String.class)).isEqualTo("ok");
+  }
+
+  @Test
+  void loadsTrustStoreFromClasspathLocation() throws Exception {
+    HttpComponentsClientHttpRequestFactory factory =
+        config("classpath:selfsignedcerts/truststore.jks", false).buildSslRequestFactory();
+
+    // reaching the hostname check proves the classpath truststore was loaded and trusted
+    assertThatThrownBy(() -> new RestTemplate(factory).getForObject(url, String.class))
+        .isInstanceOf(ResourceAccessException.class)
+        .hasCauseInstanceOf(SSLPeerUnverifiedException.class);
+  }
+
+  @Test
+  void usesKeyPasswordForPrivateKey() {
+    SslContextConfig config = config("null", false);
+    ReflectionTestUtils.setField(config, "keyPwd", "wrong-key-password");
+
+    assertThatThrownBy(config::buildSslRequestFactory)
+        .isInstanceOf(UnrecoverableKeyException.class);
   }
 }

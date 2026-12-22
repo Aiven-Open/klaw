@@ -23,9 +23,9 @@ public final class MockServerTrustStore {
   private MockServerTrustStore() {}
 
   public static void register(DynamicPropertyRegistry registry) {
-    registry.add("server.ssl.trust-store", () -> path().toString());
-    registry.add("server.ssl.trust-store-password", () -> PASSWORD);
-    registry.add("server.ssl.trust-store-type", () -> "PKCS12");
+    registry.add("klaw.ssl.outbound.trust-store", () -> path().toString());
+    registry.add("klaw.ssl.outbound.trust-store-password", () -> PASSWORD);
+    registry.add("klaw.ssl.outbound.trust-store-type", () -> "PKCS12");
   }
 
   private static synchronized Path path() {
