@@ -14,6 +14,17 @@ With several downloads every week, many more companies which did not adopt a sol
 - Java (Jdk 17, 21), Spring boot 3, Spring security, SQL, Apache Kafka Admin client
 - Make
 
+## Before you start
+Whether you are using the docker scripts or you are building manually, first set up your own unique secrets.
+
+### Docker 
+[Follow the docker instructions](./docker-scripts/README.md)
+
+### Build yourself
+Run the script `./init-secret-keys.sh` to setup your secret keys in the application.properties, Klaw will not run until this is setup correctly.
+You will have a generated password in the [application.properties](./core/src/main/resources/application.properties) on line 98, replace this
+or use it as your initial superadmin password, we recommend updating your password once you login for the first time, this password is only ever used on the initial startup to seed the database and is ignored thereafter.
+
 ### New React UI
 
 Not required but to get the latest experience we recommend also building the React UI.
@@ -158,7 +169,7 @@ We encourage everyone to ask question, if you have a question someone else defin
 The Klaw team will cross post questions and answers across both forums. The Klaw Community Support forum, which is hosted and supported by Aiven directly, has more visibility for other interested parties, so we would encourage questions to be asked there. We will respond and answer questions in both GitHub discussions and the Community Forum.
 
 ## Install
-
+See [Before you start](#before-you-start) first
 ### Manual
 
 ##### Use the Maven Wrapper

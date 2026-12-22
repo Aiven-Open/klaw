@@ -14,15 +14,17 @@ fi
 
 BASE64_KEY="$(openssl rand -base64 32)"
 ENCRYPTOR_KEY="$(openssl rand -base64 32)"
+DEFAULT_SUPERADMIN_PASSWORD="$(openssl rand -base64 32)"
 
 tmp="$(mktemp)"
 # '|' is used as the sed delimiter because base64 output can contain '/'
 sed -e "s|BASE64_SECRET_KEY|${BASE64_KEY}|g" \
     -e "s|ENCRYPTOR_SECRET_KEY|${ENCRYPTOR_KEY}|g" \
+    -e "s|DEFAULT_SUPERADMIN_PASSWORD|${ENCRYPTOR_KEY}|g" \
     "$FILE" > "$tmp"
 cat "$tmp" > "$FILE"
 rm -f "$tmp"
-echo "Replaced BASE64_SECRET_KEY and ENCRYPTOR_SECRET_KEY in $FILE"
+echo "Replaced DEFAULT_SUPERADMIN_PASSWORD, BASE64_SECRET_KEY and ENCRYPTOR_SECRET_KEY in $FILE"
 
 sed -e "s|BASE64_SECRET_KEY|${BASE64_KEY}|g" \
     "$FILE_2" > "$tmp"
