@@ -848,6 +848,7 @@ public class AclControllerServiceTest {
     serviceAccountDetails.setAccountFound(true);
 
     Acl acl = utilMethods.getAllAcls().get(1);
+    acl.setAclssl("serviceAcc");
 
     when(commonUtilsService.getTenantId(userDetails.getUsername())).thenReturn(1);
     when(commonUtilsService.getTeamId(anyString())).thenReturn(TENANT_ID);
@@ -859,7 +860,7 @@ public class AclControllerServiceTest {
         .thenReturn(serviceAccountDetails);
 
     ServiceAccountDetails resultResp =
-        aclControllerService.getAivenServiceAccountDetails("1", "testtopic", "service", reqNo);
+        aclControllerService.getAivenServiceAccountDetails("1", "testtopic", "serviceAcc", reqNo);
 
     assertThat(resultResp.isAccountFound()).isTrue();
   }
@@ -1691,6 +1692,40 @@ public class AclControllerServiceTest {
 
     ApiResponse resultResp = aclControllerService.createAcl(aclRequests);
     assertThat(resultResp.getMessage()).isEqualTo("Subscription already exists.");
+  }
+
+  @ParameterizedTest
+  @Order(51)
+  @CsvSource(value = {"team,env,serviceName,none"})
+  public void getAivenServiceAccountDetailsValidationFailures(String failureType)
+      throws KlawException {
+    String reqNo = "101";
+    stubUserInfo();
+    mockKafkaFlavor();
+    ServiceAccountDetails serviceAccountDetails = new ServiceAccountDetails();
+    serviceAccountDetails.setPassword("password");
+    serviceAccountDetails.setUsername("username");
+    serviceAccountDetails.setAccountFound(true);
+
+    Acl acl = utilMethods.getAllAcls().get(1);
+    if (!failureType.equals("serviceName")) {
+      acl.setAclssl("serviceAcc");
+    }
+    int teamId = failureType.equals("team") ? 0 : 1;
+    when(commonUtilsService.getTenantId(userDetails.getUsername())).thenReturn(TENANT_ID);
+    when(commonUtilsService.getTeamId(anyString())).thenReturn(teamId);
+    when(commonUtilsService.getEnvsFromUserId(anyString()))
+        .thenReturn(new HashSet<>(Collections.singletonList("1")));
+    when(handleDbRequests.getSyncAclsFromReqNo(anyInt(), anyInt())).thenReturn(acl);
+    when(clusterApiService.getAivenServiceAccountDetails(
+            anyString(), anyString(), anyString(), anyInt()))
+        .thenReturn(serviceAccountDetails);
+
+    String envId = failureType.equals("env") ? "0" : "1";
+    ServiceAccountDetails resultResp =
+        aclControllerService.getAivenServiceAccountDetails(envId, "testtopic", "serviceAcc", reqNo);
+
+    assertThat(resultResp.isAccountFound()).isFalse();
   }
 
   // Add the principal name to the original owning team so it can then be removed and added to the
