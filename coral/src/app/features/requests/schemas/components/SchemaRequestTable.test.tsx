@@ -330,7 +330,7 @@ describe("SchemaRequestTable", () => {
       await userEvent.click(button);
 
       expect(button).toBeDisabled();
-      expect(showDeleteDialogMock).not.toHaveBeenCalled;
+      expect(showDeleteDialogMock).not.toHaveBeenCalled();
     });
   });
 });

@@ -10,7 +10,6 @@ import {
 import { isRequestsTabEnum } from "src/services/router-utils/route-utils";
 
 const RequestsPage = () => {
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const matches = useMatches();
   const currentTab = findMatchingTab(matches);
   if (currentTab === undefined) {
