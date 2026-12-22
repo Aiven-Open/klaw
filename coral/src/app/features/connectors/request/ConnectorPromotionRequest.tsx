@@ -260,10 +260,11 @@ function ConnectorPromotionRequest() {
                       language="json"
                       theme={"light"}
                       onChange={(value) => {
-                        value !== undefined &&
+                        if (value !== undefined) {
                           form.setValue("connectorConfig", value, {
                             shouldValidate: true,
                           });
+                        }
                       }}
                       options={{
                         language: "json",

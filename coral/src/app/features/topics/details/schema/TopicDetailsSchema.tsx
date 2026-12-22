@@ -8,7 +8,6 @@ import {
   TextareaBase,
   Typography,
   useToast,
-  InlineIcon,
 } from "@aivenio/aquarium";
 import add from "@aivenio/aquarium/icons/add";
 import gitNewBranch from "@aivenio/aquarium/icons/gitNewBranch";
@@ -32,7 +31,7 @@ import { OpenSchemaRequestAlert } from "src/app/features/topics/details/schema/c
 import { AsyncNativeSelectWrapper } from "src/app/components/AsyncNativeSelectWrapper";
 
 //@ TODO change to api response value
-// eslint-disable-next-line react/prop-types
+
 function TopicDetailsSchema() {
   const queryClient = useQueryClient();
 

@@ -1,6 +1,6 @@
 import { cleanup, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import { BreadCrumbsWithLinks } from "src/app/pages/BreadCrumbsWithLinks";
+import { BreadCrumbsWithLinks } from "src/app/components/BreadCrumbsWithLinks";
 import { customRender } from "src/services/test-utils/render-with-wrappers";
 
 describe("BreadCrumbsWithLinks", () => {
