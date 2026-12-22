@@ -84,6 +84,8 @@ This can be configured in two ways.
     environment:
       KLAW_CLUSTERAPI_ACCESS_BASE64_SECRET: dGhpcyBpcyBhIHNlY3JldCB0byBhY2Nlc3MgY2x1c3RlcmFwaQ==
       SPRING_DATASOURCE_URL: "jdbc:h2:file:/klaw/klawprodb;DB_CLOSE_ON_EXIT=FALSE;DB_CLOSE_DELAY=-1;MODE=MySQL;CASE_INSENSITIVE_IDENTIFIERS=TRUE;"
+      # H2 web console stays disabled, enable only for local development / debugging:
+      # SPRING_H2_CONSOLE_ENABLED: "true"
       DEV1_KAFKASSL_KEYSTORE_LOCATION: "/klaw/client.keystore.p12"
       DEV1_KAFKASSL_KEYSTORE_PWD: "klaw1234"
       DEV1_KAFKASSL_KEY_PWD: "klaw1234"
