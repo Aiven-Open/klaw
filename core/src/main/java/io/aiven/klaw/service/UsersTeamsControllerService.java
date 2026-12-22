@@ -861,6 +861,16 @@ public class UsersTeamsControllerService {
     return mailService.getUserName(commonUtilsService.getPrincipal());
   }
 
+  // A user may access their own switch teams; user admins (ADD_EDIT_DELETE_USERS) may access any.
+  private boolean isSelfOrUserAdmin(String targetUserId) {
+    String caller = getUserName();
+    if (caller != null && caller.equals(targetUserId)) {
+      return true;
+    }
+    return !commonUtilsService.isNotAuthorizedUser(
+        getUserName(), PermissionType.ADD_EDIT_DELETE_USERS);
+  }
+
   Map<String, String> addTwoDefaultTeams(
       String teamContactPerson, String newTenantName, Integer tenantId) throws KlawException {
     Map<String, String> teamAddMap = new HashMap<>();
@@ -1118,6 +1128,10 @@ public class UsersTeamsControllerService {
 
   public List<TeamModelResponse> getSwitchTeams(String userId) {
     List<TeamModelResponse> teamModelList = new ArrayList<>();
+    // Only the user themselves (or a user admin) can view switchable teams
+    if (!isSelfOrUserAdmin(userId)) {
+      return teamModelList;
+    }
     UserInfo userInfo = manageDatabase.getHandleDbRequests().getUsersInfo(userId);
     int tenantId = commonUtilsService.getTenantId(getUserName());
     if (userInfo.isSwitchTeams()) {
@@ -1140,6 +1154,11 @@ public class UsersTeamsControllerService {
     String userIdToBeUpdated = userProfileDetails.getUsername();
     Integer newTeamId = userProfileDetails.getTeamId();
     log.info("updateProfileTeam {}", userIdToBeUpdated);
+
+    // Only the user themselves (or a user admin) can change the active team
+    if (!isSelfOrUserAdmin(userIdToBeUpdated)) {
+      return ApiResponse.NOT_AUTHORIZED;
+    }
 
     UserInfo userInfo = manageDatabase.getHandleDbRequests().getUsersInfo(userIdToBeUpdated);
     boolean authorizedUser = true;
