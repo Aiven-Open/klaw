@@ -1159,7 +1159,10 @@ public class AclControllerService {
               Integer.parseInt(aclReqNo), commonUtilsService.getTenantId(loggedInUser));
 
       // Verify if loggedInUser belongs to the same team as the Subscription owner team
-      if (!Objects.equals(acl.getTeamId(), commonUtilsService.getTeamId(loggedInUser))) {
+      // And the acl environment matches the envId
+      if (!Objects.equals(acl.getTeamId(), commonUtilsService.getTeamId(loggedInUser))
+          || !Objects.equals(acl.getEnvironment(), envId)
+          || !Objects.equals(acl.getAclssl(), serviceAccount)) {
         return new ServiceAccountDetails();
       }
 
