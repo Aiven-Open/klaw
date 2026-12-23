@@ -93,9 +93,15 @@ public class SslContextConfig implements InitializingBean {
           KeyManagementException {
     SSLContextBuilder builder = SSLContextBuilder.create();
     if (isConfigured(keyStore)) {
+      // Same as Tomcat/Spring Boot: the key password defaults to the keystore password
       String keyPassword = isConfigured(keyPwd) ? keyPwd : keyStorePwd;
+      if (!isConfigured(keyPassword)) {
+        throw new IllegalStateException(
+            "server.ssl.key-store is set, but neither server.ssl.key-password nor"
+                + " server.ssl.key-store-password is configured to read its private key.");
+      }
       builder.loadKeyMaterial(
-          loadStore(keyStore, keyStorePwd, keyStoreType), toPassword(keyPassword));
+          loadStore(keyStore, keyStorePwd, keyStoreType), keyPassword.toCharArray());
     }
     SSLConnectionSocketFactory sslsf;
     if (insecureSkipVerification) {
@@ -107,7 +113,16 @@ public class SslContextConfig implements InitializingBean {
       sslsf = new SSLConnectionSocketFactory(builder.build(), NoopHostnameVerifier.INSTANCE);
     } else {
       if (isConfigured(trustStore)) {
-        builder.loadTrustMaterial(loadStore(trustStore, trustStorePwd, trustStoreType), null);
+        KeyStore outboundTrustStore = loadStore(trustStore, trustStorePwd, trustStoreType);
+        // A PKCS12 truststore read without its password loads silently empty
+        if (outboundTrustStore.size() == 0) {
+          throw new IllegalStateException(
+              "klaw.ssl.outbound.trust-store '"
+                  + trustStore
+                  + "' contains no certificates. Check klaw.ssl.outbound.trust-store-password:"
+                  + " PKCS12 truststores cannot be read without it.");
+        }
+        builder.loadTrustMaterial(outboundTrustStore, null);
       } else {
         // fall back to the JVM default truststore
         builder.loadTrustMaterial((KeyStore) null, null);

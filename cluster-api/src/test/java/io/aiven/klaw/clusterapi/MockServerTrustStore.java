@@ -18,14 +18,17 @@ public final class MockServerTrustStore {
   private static final String CA_RESOURCE =
       "org/mockserver/socket/CertificateAuthorityCertificate.pem";
   private static final String PASSWORD = "mockserver";
+  private static final String CERTIFICATE_TYPE_X509 = "X.509";
+  private static final String KEYSTORE_TYPE_PKCS12 = "PKCS12";
+  private static final String TRUST_STORE_PROPERTY = "klaw.ssl.outbound.trust-store";
   private static Path trustStorePath;
 
   private MockServerTrustStore() {}
 
   public static void register(DynamicPropertyRegistry registry) {
-    registry.add("klaw.ssl.outbound.trust-store", () -> path().toString());
-    registry.add("klaw.ssl.outbound.trust-store-password", () -> PASSWORD);
-    registry.add("klaw.ssl.outbound.trust-store-type", () -> "PKCS12");
+    registry.add(TRUST_STORE_PROPERTY, () -> path().toString());
+    registry.add(TRUST_STORE_PROPERTY + "-password", () -> PASSWORD);
+    registry.add(TRUST_STORE_PROPERTY + "-type", () -> KEYSTORE_TYPE_PKCS12);
   }
 
   private static synchronized Path path() {
@@ -35,8 +38,9 @@ public final class MockServerTrustStore {
         if (ca == null) {
           throw new IllegalStateException("MockServer CA certificate not found: " + CA_RESOURCE);
         }
-        Certificate certificate = CertificateFactory.getInstance("X.509").generateCertificate(ca);
-        KeyStore store = KeyStore.getInstance("PKCS12");
+        Certificate certificate =
+            CertificateFactory.getInstance(CERTIFICATE_TYPE_X509).generateCertificate(ca);
+        KeyStore store = KeyStore.getInstance(KEYSTORE_TYPE_PKCS12);
         store.load(null, null);
         store.setCertificateEntry("mockserver-ca", certificate);
         Path path = Files.createTempFile("mockserver-truststore", ".p12");

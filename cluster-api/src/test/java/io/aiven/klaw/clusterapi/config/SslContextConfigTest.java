@@ -6,12 +6,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.sun.net.httpserver.HttpsConfigurator;
 import com.sun.net.httpserver.HttpsServer;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.KeyStore;
 import java.security.UnrecoverableKeyException;
+import java.util.Collections;
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLHandshakeException;
@@ -19,6 +21,7 @@ import javax.net.ssl.SSLPeerUnverifiedException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.http.client.HttpComponentsClientHttpRequestFactory;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.client.ResourceAccessException;
@@ -149,5 +152,57 @@ class SslContextConfigTest {
 
     assertThatThrownBy(config::buildSslRequestFactory)
         .isInstanceOf(UnrecoverableKeyException.class);
+  }
+
+  @Test
+  void failsFastWhenKeyStoreHasNoPassword() {
+    SslContextConfig config = config("null", false);
+    ReflectionTestUtils.setField(config, "keyStorePwd", "null");
+
+    assertThatThrownBy(config::buildSslRequestFactory)
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("server.ssl.key-password");
+  }
+
+  // The repo's truststore.jks is actually PKCS12 (keytool's default format since JDK 9)
+  private static Path copyTrustStore(Path dir, String type) throws Exception {
+    KeyStore source = KeyStore.getInstance("PKCS12");
+    try (InputStream in = Files.newInputStream(Path.of(TRUSTSTORE))) {
+      source.load(in, PASSWORD.toCharArray());
+    }
+    KeyStore target = KeyStore.getInstance(type);
+    target.load(null, null);
+    for (String alias : Collections.list(source.aliases())) {
+      target.setCertificateEntry(alias, source.getCertificate(alias));
+    }
+    Path path = dir.resolve("truststore." + type.toLowerCase(java.util.Locale.ROOT));
+    try (OutputStream out = Files.newOutputStream(path)) {
+      target.store(out, PASSWORD.toCharArray());
+    }
+    return path;
+  }
+
+  @Test
+  void failsFastOnPkcs12TrustStoreReadWithoutPassword(@TempDir Path dir) throws Exception {
+    // a password protected PKCS12 truststore loads silently empty when no password is given
+    SslContextConfig config = config(copyTrustStore(dir, "PKCS12").toString(), false);
+    ReflectionTestUtils.setField(config, "trustStorePwd", "null");
+    ReflectionTestUtils.setField(config, "trustStoreType", "PKCS12");
+
+    assertThatThrownBy(config::buildSslRequestFactory)
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("contains no certificates");
+  }
+
+  @Test
+  void jksTrustStoreWithoutPasswordIsAccepted(@TempDir Path dir) throws Exception {
+    // JKS only uses the password for an integrity check, the certificates are still readable
+    SslContextConfig config = config(copyTrustStore(dir, "JKS").toString(), false);
+    ReflectionTestUtils.setField(config, "trustStorePwd", "null");
+    HttpComponentsClientHttpRequestFactory factory = config.buildSslRequestFactory();
+
+    assertThatThrownBy(() -> new RestTemplate(factory).getForObject(url, String.class))
+        .isInstanceOf(ResourceAccessException.class)
+        .hasCauseInstanceOf(SSLPeerUnverifiedException.class);
   }
 }

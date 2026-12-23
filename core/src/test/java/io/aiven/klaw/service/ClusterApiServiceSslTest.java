@@ -5,8 +5,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 
 import io.aiven.klaw.config.ManageDatabase;
+import java.io.OutputStream;
+import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
+import java.security.KeyStore;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.test.util.ReflectionTestUtils;
 
 class ClusterApiServiceSslTest {
@@ -40,5 +45,26 @@ class ClusterApiServiceSslTest {
     assertThatThrownBy(
             () -> service("null", "classpath:does-not-exist.jks").buildSslRequestFactory())
         .hasMessageContaining("does-not-exist.jks");
+  }
+
+  @Test
+  void failsFastWhenKeyStoreHasNoPassword() {
+    assertThatThrownBy(() -> service("/some/keystore.p12", "null").buildSslRequestFactory())
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("server.ssl.key-password");
+  }
+
+  @Test
+  void failsFastOnEmptyOutboundTrustStore(@TempDir Path dir) throws Exception {
+    KeyStore empty = KeyStore.getInstance("JKS");
+    empty.load(null, null);
+    Path emptyStore = dir.resolve("empty.jks");
+    try (OutputStream out = Files.newOutputStream(emptyStore)) {
+      empty.store(out, "changeit".toCharArray());
+    }
+
+    assertThatThrownBy(() -> service("null", emptyStore.toString()).buildSslRequestFactory())
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("contains no certificates");
   }
 }
