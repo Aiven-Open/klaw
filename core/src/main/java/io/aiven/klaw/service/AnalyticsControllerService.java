@@ -386,10 +386,12 @@ public class AnalyticsControllerService {
     final String currentUserName = getCurrentUserName();
     Integer userTeamId = commonUtilsService.getTeamId(currentUserName);
 
-    teamOverview.setTopicsPerTeamPerEnvOverview(
-        getTopicsPerTeamEnvOverview(commonUtilsService.getTenantId(currentUserName)));
+    int tenantId = commonUtilsService.getTenantId(currentUserName);
+
+    teamOverview.setTopicsPerTeamPerEnvOverview(getTopicsPerTeamEnvOverview(tenantId));
     if (forTeam != null && forTeam.equals("true")) {
-      teamOverview.setActivityLogOverview(getActivityLogOverview(userTeamId, 101, numberOfDays));
+      teamOverview.setActivityLogOverview(
+          getActivityLogOverview(userTeamId, tenantId, numberOfDays));
     }
 
     return teamOverview;
