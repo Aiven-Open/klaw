@@ -36,6 +36,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
@@ -50,6 +52,12 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 @MockServerTest
 @Slf4j
 public class ConnectControllerIT {
+
+  @DynamicPropertySource
+  static void trustMockServerCertificateAuthority(DynamicPropertyRegistry registry) {
+    MockServerTrustStore.register(registry);
+  }
+
   public static final String KWCLUSTERAPIUSER = "kwclusterapiuser";
   public static final String AUTHORIZATION = "Authorization";
   public static final String BEARER_PREFIX = "Bearer ";
