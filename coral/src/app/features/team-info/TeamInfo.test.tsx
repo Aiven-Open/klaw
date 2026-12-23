@@ -1,14 +1,15 @@
+import { testAuthUser } from "src/domain/auth-user/auth-user-test-helper";
+import { mockAuthUser } from "src/services/test-utils/mock-auth";
 import { customRender } from "src/services/test-utils/render-with-wrappers";
 import { cleanup, screen } from "@testing-library/react";
 import { TeamInfo } from "src/app/features/team-info/TeamInfo";
 import { getTeamsOfUser } from "src/domain/team";
 import { KlawApiResponse } from "types/utils";
-import { testAuthUser } from "src/domain/auth-user/auth-user-test-helper";
 
-const mockAuthUser = jest.fn();
-jest.mock("src/app/context-provider/AuthProvider", () => ({
-  useAuthContext: () => mockAuthUser(),
-}));
+jest.mock("src/app/context-provider/AuthProvider");
+
+// default mock user for all renders; individual blocks override via mockAuthUser(...)
+mockAuthUser();
 
 jest.mock("src/domain/team/team-api.ts");
 const mockGetTeamsOfUser = getTeamsOfUser as jest.MockedFunction<
@@ -38,7 +39,7 @@ const testTeams: KlawApiResponse<"getSwitchTeams"> = [
 
 describe("TeamInfo", () => {
   describe("shows a info about user's team when they can't switch teams", () => {
-    mockAuthUser.mockReturnValue(testAuthUser);
+    mockAuthUser(testAuthUser);
 
     beforeAll(() => {
       mockGetTeamsOfUser.mockResolvedValue([]);
@@ -75,7 +76,7 @@ describe("TeamInfo", () => {
   });
 
   describe("shows a info about user's team and a dropdown to switch team", () => {
-    mockAuthUser.mockReturnValue({ ...testAuthUser, canSwitchTeams: "true" });
+    mockAuthUser({ ...testAuthUser, canSwitchTeams: "true" });
 
     beforeAll(() => {
       mockGetTeamsOfUser.mockResolvedValue(testTeams);

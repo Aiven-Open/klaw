@@ -1,3 +1,8 @@
+import {
+  createMockAuthUser,
+  mockAuthUser,
+  type MockAuthUser,
+} from "src/services/test-utils/mock-auth";
 import { cleanup, screen, within } from "@testing-library/react";
 import HeaderNavigation from "src/app/layout/header/HeaderNavigation";
 import { customRender } from "src/services/test-utils/render-with-wrappers";
@@ -6,8 +11,6 @@ import {
   tabThroughForward,
 } from "src/services/test-utils/tabbing";
 import * as hook from "src/app/hooks/usePendingRequests";
-import { testAuthUser } from "src/domain/auth-user/auth-user-test-helper";
-import { UseAuthContext } from "src/app/context-provider/AuthProvider";
 
 const mockToast = jest.fn();
 const mockDismiss = jest.fn();
@@ -37,13 +40,17 @@ const mockedPendingRequests = {
   TOTAL_NOTIFICATIONS: 6,
 };
 
-let mockAuthUserContext: UseAuthContext = {
-  ...testAuthUser,
+// Default (non-superadmin) user with requestItems, so the "Request a new"
+// dropdown wrapped in <Can permission="requestItems"> is visible.
+const defaultAuthUserContext: MockAuthUser = createMockAuthUser({
   isSuperAdminUser: false,
-};
-jest.mock("src/app/context-provider/AuthProvider", () => ({
-  useAuthContext: () => mockAuthUserContext,
-}));
+  permissions: { requestItems: true },
+});
+
+jest.mock("src/app/context-provider/AuthProvider");
+
+// default mock user for all renders; individual blocks override via mockAuthUser(...)
+mockAuthUser();
 
 describe("HeaderNavigation.tsx", () => {
   const requestANewButton = "Request a new";
@@ -53,6 +60,7 @@ describe("HeaderNavigation.tsx", () => {
 
   describe("shows all necessary elements", () => {
     beforeAll(() => {
+      mockAuthUser(defaultAuthUserContext);
       jest
         .spyOn(hook, "usePendingRequests")
         .mockImplementation(() => mockedNoPendingRequests);
@@ -113,7 +121,7 @@ describe("HeaderNavigation.tsx", () => {
 
   describe("removes specific elements if user is superadmin", () => {
     beforeAll(() => {
-      mockAuthUserContext = { ...testAuthUser, isSuperAdminUser: true };
+      mockAuthUser(createMockAuthUser({ isSuperAdminUser: true }));
       jest
         .spyOn(hook, "usePendingRequests")
         .mockImplementation(() => mockedNoPendingRequests);
@@ -122,7 +130,7 @@ describe("HeaderNavigation.tsx", () => {
     });
 
     afterAll(() => {
-      mockAuthUserContext = { ...testAuthUser, isSuperAdminUser: false };
+      mockAuthUser(defaultAuthUserContext);
       cleanup();
       jest.clearAllMocks();
     });

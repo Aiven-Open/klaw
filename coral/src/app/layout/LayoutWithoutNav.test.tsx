@@ -1,7 +1,17 @@
+import { mockAuthUser } from "src/services/test-utils/mock-auth";
 import { cleanup, screen, within } from "@testing-library/react";
 import LayoutWithoutNav from "src/app/layout/LayoutWithoutNav";
 import { customRender } from "src/services/test-utils/render-with-wrappers";
 import { tabThroughForward } from "src/services/test-utils/tabbing";
+
+// Non-superadmin user with requestItems, so the "Request a new" dropdown
+// (<Can permission="requestItems">) is visible.
+jest.mock("src/app/context-provider/AuthProvider");
+
+mockAuthUser({
+  isSuperAdminUser: false,
+  permissions: { requestItems: true },
+});
 
 const mockGetRequestsStatistics = jest.fn();
 const mockGetRequestsWaitingForApproval = jest.fn();

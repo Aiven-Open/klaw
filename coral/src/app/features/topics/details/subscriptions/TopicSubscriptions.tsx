@@ -14,7 +14,7 @@ import pick from "lodash/pick";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Dialog } from "src/app/components/Dialog";
-import { useAuthContext } from "src/app/context-provider/AuthProvider";
+import { useAuthenticatedUser } from "src/app/context-provider/AuthProvider";
 import AclTypeFilter from "src/app/features/components/filters/AclTypeFilter";
 import { SearchFilter } from "src/app/features/components/filters/SearchFilter";
 import TeamFilter from "src/app/features/components/filters/TeamFilter";
@@ -279,7 +279,7 @@ const TopicSubscriptions = () => {
 // Because we need to set the default value of team filter as the user's current team
 // We need to use the FiltersProvider directly instead of withFiltersContext
 const WithCurrentTeamDefaultFilter = () => {
-  const authUser = useAuthContext();
+  const authUser = useAuthenticatedUser();
 
   return (
     <FiltersProvider

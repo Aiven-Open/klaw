@@ -1,3 +1,5 @@
+import { testAuthUser } from "src/domain/auth-user/auth-user-test-helper";
+import { mockAuthUser } from "src/services/test-utils/mock-auth";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { mockIntersectionObserver } from "src/services/test-utils/mock-intersection-observer";
@@ -7,6 +9,11 @@ import { ClustersTable } from "src/app/features/configuration/clusters/component
 import { clusterTypeToString } from "src/services/formatter/cluster-type-formatter";
 import { kafkaFlavorToString } from "src/services/formatter/kafka-flavor-formatter";
 import * as redirectHelper from "src/services/redirect-user-to-original-klaw-url";
+
+jest.mock("src/app/context-provider/AuthProvider");
+
+// default mock user for all renders; individual blocks override via mockAuthUser(...)
+mockAuthUser();
 
 const testCluster: ClusterDetails[] = [
   {
@@ -64,7 +71,14 @@ describe("ClusterTable.tsx", () => {
 
   describe("shows empty state correctly", () => {
     beforeAll(() => {
-      render(<ClustersTable clusters={[]} ariaLabel={""} />);
+      render(
+        <ClustersTable
+          clusters={[]}
+          ariaLabel={""}
+          handleShowConnectModal={jest.fn()}
+          handleShowDeleteModal={jest.fn()}
+        />
+      );
     });
 
     afterAll(cleanup);
@@ -86,8 +100,19 @@ describe("ClusterTable.tsx", () => {
   describe("shows all clusters as a table (user without permissions.addDeleteEditClusters)", () => {
     const tableLabel = "Cluster overview";
     beforeAll(() => {
+      mockAuthUser({
+        permissions: {
+          ...testAuthUser.permissions,
+          addDeleteEditClusters: false,
+        },
+      });
       customRender(
-        <ClustersTable clusters={testCluster} ariaLabel={tableLabel} />,
+        <ClustersTable
+          clusters={testCluster}
+          ariaLabel={tableLabel}
+          handleShowConnectModal={jest.fn()}
+          handleShowDeleteModal={jest.fn()}
+        />,
         { queryClient: true }
       );
     });
@@ -270,13 +295,18 @@ describe("ClusterTable.tsx", () => {
     const tableLabel = "Cluster overview";
 
     beforeAll(() => {
+      mockAuthUser({
+        permissions: {
+          ...testAuthUser.permissions,
+          addDeleteEditClusters: true,
+        },
+      });
       customRender(
         <ClustersTable
           clusters={testCluster}
           ariaLabel={tableLabel}
           handleShowConnectModal={mockHandleShowConnectModal}
           handleShowDeleteModal={mockHandleShowDeleteModal}
-          showEdit={true}
         />,
         { queryClient: true }
       );

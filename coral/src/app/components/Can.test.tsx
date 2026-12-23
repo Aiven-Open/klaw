@@ -1,60 +1,61 @@
+import { mockAuthUser } from "src/services/test-utils/mock-auth";
 import { cleanup, render, screen } from "@testing-library/react";
-import PermissionCheck from "src/app/components/PermissionCheck";
+import Can from "src/app/components/Can";
 
-const mockAuthUser = jest.fn();
-jest.mock("src/app/context-provider/AuthProvider", () => ({
-  useAuthContext: () => mockAuthUser(),
-}));
+jest.mock("src/app/context-provider/AuthProvider");
 
-describe("PermissionCheck", () => {
+// default mock user for all renders; individual blocks override via mockAuthUser(...)
+mockAuthUser();
+
+describe("Can", () => {
   afterEach(() => {
     jest.resetAllMocks();
     cleanup();
   });
 
   it("renders children when permission is true", () => {
-    mockAuthUser.mockReturnValue({
+    mockAuthUser({
       permissions: { approveDeclineTopics: true },
     });
 
     render(
-      <PermissionCheck permission="approveDeclineTopics">
+      <Can permission="approveDeclineTopics">
         <div data-testid="child-component">Child Component</div>
-      </PermissionCheck>
+      </Can>
     );
 
     expect(screen.getByTestId("child-component")).toBeInTheDocument();
   });
 
-  it("does not render children when permission is false", () => {
-    mockAuthUser.mockReturnValue({
+  it("renders nothing when permission is false and no fallback is provided", () => {
+    mockAuthUser({
       permissions: { approveDeclineTopics: false },
     });
 
     render(
-      <PermissionCheck permission="approveDeclineTopics">
+      <Can permission="approveDeclineTopics">
         <div data-testid="child-component">Child Component</div>
-      </PermissionCheck>
+      </Can>
     );
 
     expect(screen.queryByTestId("child-component")).not.toBeInTheDocument();
   });
 
-  it("renders placeholder when permission is false and placeholder is provided", () => {
-    mockAuthUser.mockReturnValue({
+  it("renders fallback when permission is false and fallback is provided", () => {
+    mockAuthUser({
       permissions: { approveDeclineTopics: false },
     });
 
     render(
-      <PermissionCheck
+      <Can
         permission="approveDeclineTopics"
-        placeholder={<div data-testid="placeholder">Placeholder</div>}
+        fallback={<div data-testid="fallback">Fallback</div>}
       >
         <div data-testid="child-component">Child Component</div>
-      </PermissionCheck>
+      </Can>
     );
 
     expect(screen.queryByTestId("child-component")).not.toBeInTheDocument();
-    expect(screen.getByTestId("placeholder")).toBeInTheDocument();
+    expect(screen.getByTestId("fallback")).toBeInTheDocument();
   });
 });

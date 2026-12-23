@@ -1,7 +1,22 @@
+import { mockAuthUser } from "src/services/test-utils/mock-auth";
 import { cleanup, screen, within } from "@testing-library/react";
 import Layout from "src/app/layout/Layout";
 import { customRender } from "src/services/test-utils/render-with-wrappers";
 import { tabThroughForward } from "src/services/test-utils/tabbing";
+
+// Non-superadmin user with the permissions that make the gated nav items and
+// the "Request a new" dropdown (<Can permission="requestItems">) visible.
+jest.mock("src/app/context-provider/AuthProvider");
+
+mockAuthUser({
+  isSuperAdminUser: false,
+  permissions: {
+    viewTopics: true,
+    viewKafkaConnect: true,
+    requestItems: true,
+    approveAtleastOneRequest: true,
+  },
+});
 
 const mockGetRequestsStatistics = jest.fn();
 const mockGetRequestsWaitingForApproval = jest.fn();
