@@ -61,6 +61,10 @@ coral/stats.html
 # E2E tests playwright
 
 e2e/playwright-report*
+
+# pnpm local store (cache, must not be committed)
+.pnpm-store/
+
 # Local Docker setup: secrets must never be committed (truststores live outside the repo, in ~/.klaw/truststore)
 docker-scripts/.env
 docker-scripts/klaw-secrets.properties
