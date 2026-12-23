@@ -99,32 +99,31 @@ public class TopicSyncController {
       @RequestParam(value = "isBulkOption", defaultValue = "false", required = false)
           String isBulkOption)
       throws Exception {
-    if (Boolean.parseBoolean(showAllTopics)) {
-      return new ResponseEntity<>(
-          topicSyncControllerService.getSyncTopics(
-              envId,
-              pageNo,
-              currentPage,
-              topicNameSearch,
-              showAllTopics,
-              Boolean.parseBoolean(isBulkOption),
-              resetTopicsCache,
-              null,
-              false),
-          HttpStatus.OK);
-    } else {
-      return new ResponseEntity<>(
-          topicSyncControllerService.getReconTopics(
-              envId,
-              pageNo,
-              currentPage,
-              topicNameSearch,
-              showAllTopics,
-              Boolean.parseBoolean(isBulkOption),
-              resetTopicsCache,
-              101,
-              false),
-          HttpStatus.OK);
-    }
+    // A null tenant id makes the service use the tenant of the logged-in user.
+    boolean showAll = Boolean.parseBoolean(showAllTopics);
+    boolean isBulk = Boolean.parseBoolean(isBulkOption);
+    SyncTopicsList syncTopicsList =
+        showAll
+            ? topicSyncControllerService.getSyncTopics(
+                envId,
+                pageNo,
+                currentPage,
+                topicNameSearch,
+                showAllTopics,
+                isBulk,
+                resetTopicsCache,
+                null,
+                false)
+            : topicSyncControllerService.getReconTopics(
+                envId,
+                pageNo,
+                currentPage,
+                topicNameSearch,
+                showAllTopics,
+                isBulk,
+                resetTopicsCache,
+                null,
+                false);
+    return new ResponseEntity<>(syncTopicsList, HttpStatus.OK);
   }
 }
