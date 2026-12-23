@@ -41,6 +41,9 @@ const queryClient = new QueryClient({
   }),
   defaultOptions: {
     queries: {
+      // data should be read from the cache, without triggering
+      // automatic for 30 seconds, avoids too eager refetch
+      staleTime: 30_000,
       retry: (failureCount: number, error: unknown) => {
         if (isUnauthorizedError(error)) {
           return false;
