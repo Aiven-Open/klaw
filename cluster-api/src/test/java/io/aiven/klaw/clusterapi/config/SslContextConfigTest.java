@@ -79,6 +79,9 @@ class SslContextConfigTest {
     ReflectionTestUtils.setField(config, "trustStore", trustStore);
     ReflectionTestUtils.setField(config, "trustStorePwd", PASSWORD);
     ReflectionTestUtils.setField(config, "trustStoreType", "JKS");
+    ReflectionTestUtils.setField(config, "serverTrustStore", "null");
+    ReflectionTestUtils.setField(config, "serverTrustStorePwd", "null");
+    ReflectionTestUtils.setField(config, "serverTrustStoreType", "JKS");
     ReflectionTestUtils.setField(config, "insecureSkipVerification", insecure);
     return config;
   }
@@ -204,5 +207,37 @@ class SslContextConfigTest {
     assertThatThrownBy(() -> new RestTemplate(factory).getForObject(url, String.class))
         .isInstanceOf(ResourceAccessException.class)
         .hasCauseInstanceOf(SSLPeerUnverifiedException.class);
+  }
+
+  @Test
+  void fallsBackToServerTrustStoreWhenOutboundTrustStoreNotSet() throws Exception {
+    // keeps setups following the earlier docs (CA in server.ssl.trust-store) working
+    SslContextConfig config = config("null", false);
+    ReflectionTestUtils.setField(config, "serverTrustStore", TRUSTSTORE);
+    ReflectionTestUtils.setField(config, "serverTrustStorePwd", PASSWORD);
+    HttpComponentsClientHttpRequestFactory factory = config.buildSslRequestFactory();
+
+    // reaching the hostname check proves the server truststore was used
+    assertThatThrownBy(() -> new RestTemplate(factory).getForObject(url, String.class))
+        .isInstanceOf(ResourceAccessException.class)
+        .hasCauseInstanceOf(SSLPeerUnverifiedException.class);
+  }
+
+  @Test
+  void outboundTrustStoreTakesPrecedenceOverServerTrustStore() throws Exception {
+    SslContextConfig config = config(TRUSTSTORE, false);
+    ReflectionTestUtils.setField(config, "serverTrustStore", "/does/not/exist.jks");
+
+    assertThat(config.buildSslRequestFactory()).isNotNull();
+  }
+
+  @Test
+  void serverTrustStoreErrorsNameTheServerProperty() {
+    SslContextConfig config = config("null", false);
+    ReflectionTestUtils.setField(config, "serverTrustStore", TRUSTSTORE);
+
+    assertThatThrownBy(config::buildSslRequestFactory)
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("server.ssl.trust-store-password");
   }
 }

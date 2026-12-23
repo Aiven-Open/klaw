@@ -25,6 +25,9 @@ class ClusterApiServiceSslTest {
     ReflectionTestUtils.setField(service, "trustStore", trustStore);
     ReflectionTestUtils.setField(service, "trustStorePwd", "null");
     ReflectionTestUtils.setField(service, "trustStoreType", "JKS");
+    ReflectionTestUtils.setField(service, "serverTrustStore", "null");
+    ReflectionTestUtils.setField(service, "serverTrustStorePwd", "null");
+    ReflectionTestUtils.setField(service, "serverTrustStoreType", "JKS");
     return service;
   }
 
@@ -66,5 +69,14 @@ class ClusterApiServiceSslTest {
     assertThatThrownBy(() -> service("null", emptyStore.toString()).buildSslRequestFactory())
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("contains no certificates");
+  }
+
+  @Test
+  void fallsBackToServerTrustStoreWhenOutboundTrustStoreNotSet() {
+    ClusterApiService service = service("null", "null");
+    ReflectionTestUtils.setField(service, "serverTrustStore", "/does/not/exist.jks");
+
+    // the missing file proves the server truststore is the one being loaded
+    assertThatThrownBy(service::buildSslRequestFactory).isInstanceOf(NoSuchFileException.class);
   }
 }

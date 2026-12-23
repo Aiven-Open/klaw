@@ -122,9 +122,10 @@ public class ClusterApiService {
   @Value("${server.ssl.key-password:null}")
   private String keyPwd;
 
-  // Truststore used to verify servers on outbound HTTPS connections (cluster-api, other Klaw
-  // instances). Deliberately separate from server.ssl.trust-store, which Spring Boot uses to verify
-  // client certificates on the embedded server. When not set, the JVM default truststore is used.
+  // Truststore used to verify servers on outbound HTTPS connections. When not set, the
+  // server.ssl.trust-store set is used (as documented for earlier Klaw versions), and when neither
+  // is set, the JVM default truststore. The two sets are never mixed: the outbound password and
+  // type only apply to the outbound truststore.
   @Value("${klaw.ssl.outbound.trust-store:null}")
   private String trustStore;
 
@@ -133,6 +134,15 @@ public class ClusterApiService {
 
   @Value("${klaw.ssl.outbound.trust-store-type:JKS}")
   private String trustStoreType;
+
+  @Value("${server.ssl.trust-store:null}")
+  private String serverTrustStore;
+
+  @Value("${server.ssl.trust-store-password:null}")
+  private String serverTrustStorePwd;
+
+  @Value("${server.ssl.trust-store-type:JKS}")
+  private String serverTrustStoreType;
 
   // Disables certificate and hostname verification for outbound HTTPS calls. Insecure, only
   // intended as a temporary migration aid for deployments relying on unverifiable certificates.
@@ -1268,16 +1278,23 @@ public class ClusterApiService {
       builder.loadTrustMaterial((X509Certificate[] chain, String authType) -> true);
       sslsf = new SSLConnectionSocketFactory(builder.build(), NoopHostnameVerifier.INSTANCE);
     } else {
-      if (isConfigured(trustStore)) {
-        KeyStore outboundTrustStore = loadStore(trustStore, trustStorePwd, trustStoreType);
+      OutboundTrustStore outboundTrust = resolveOutboundTrustStore();
+      if (outboundTrust != null) {
+        String location = outboundTrust.location();
+        String property = outboundTrust.property();
+        KeyStore outboundTrustStore =
+            loadStore(location, outboundTrust.password(), outboundTrust.type());
         // A PKCS12 truststore read without its password loads silently empty
         if (outboundTrustStore.size() == 0) {
           throw new IllegalStateException(
-              "klaw.ssl.outbound.trust-store '"
-                  + trustStore
-                  + "' contains no certificates. Check klaw.ssl.outbound.trust-store-password:"
-                  + " PKCS12 truststores cannot be read without it.");
+              property
+                  + " '"
+                  + location
+                  + "' contains no certificates. Check "
+                  + property
+                  + "-password: PKCS12 truststores cannot be read without it.");
         }
+        log.info("Verifying outbound HTTPS connections with truststore from {}", property);
         builder.loadTrustMaterial(outboundTrustStore, null);
       } else {
         // fall back to the JVM default truststore
@@ -1297,6 +1314,22 @@ public class ClusterApiService {
     HttpComponentsClientHttpRequestFactory factory = new HttpComponentsClientHttpRequestFactory();
     factory.setHttpClient(httpClient);
     return factory;
+  }
+
+  private record OutboundTrustStore(
+      String location, String password, String type, String property) {}
+
+  // The truststore for outbound connections, or null to use the JVM default truststore
+  private OutboundTrustStore resolveOutboundTrustStore() {
+    if (isConfigured(trustStore)) {
+      return new OutboundTrustStore(
+          trustStore, trustStorePwd, trustStoreType, "klaw.ssl.outbound.trust-store");
+    }
+    if (isConfigured(serverTrustStore)) {
+      return new OutboundTrustStore(
+          serverTrustStore, serverTrustStorePwd, serverTrustStoreType, "server.ssl.trust-store");
+    }
+    return null;
   }
 
   private static boolean isConfigured(String value) {
