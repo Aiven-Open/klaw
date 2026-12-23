@@ -1,6 +1,7 @@
 package io.aiven.klaw.controller;
 
 import io.aiven.klaw.error.KlawException;
+import io.aiven.klaw.error.KlawNotAuthorizedException;
 import io.aiven.klaw.model.ApiResponse;
 import io.aiven.klaw.model.KwPropertiesModel;
 import io.aiven.klaw.model.ServerConfigProperties;
@@ -73,7 +74,8 @@ public class ServerConfigController {
       method = RequestMethod.GET,
       produces = {MediaType.APPLICATION_JSON_VALUE})
   public ResponseEntity<ConnectivityStatus> testClusterApiConnection(
-      @RequestParam("clusterApiUrl") String clusterApiUrl) throws KlawException {
+      @RequestParam("clusterApiUrl") String clusterApiUrl)
+      throws KlawException, KlawNotAuthorizedException {
     return new ResponseEntity<>(
         serverConfigService.testClusterApiConnection(clusterApiUrl), HttpStatus.OK);
   }
