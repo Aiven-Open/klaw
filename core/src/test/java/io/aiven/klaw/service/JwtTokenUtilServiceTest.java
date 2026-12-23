@@ -107,7 +107,7 @@ class JwtTokenUtilServiceTest {
   }
 
   @Test
-  void validateRoleTokenExpiredTokenExceptException() throws KlawNotAuthorizedException {
+  void validateRoleTokenExpiredTokenExceptException() {
     String username = "user123";
     String token =
         Jwts.builder()
@@ -125,24 +125,7 @@ class JwtTokenUtilServiceTest {
   }
 
   @Test
-  void validateRoleTokenUserDoesNotExistExceptException() throws KlawNotAuthorizedException {
-    String username = "user123";
-    String token =
-        Jwts.builder()
-            .subject(username)
-            .expiration(
-                Date.from(LocalDateTime.now().atZone(ZoneId.of("UTC")).minusDays(1).toInstant()))
-            .claim("name", "John Doe")
-            .claim("Roles", List.of("admin"))
-            .signWith(hmacKey)
-            .compact();
-    when(userDetailsService.loadUserByUsername(eq(username))).thenReturn(null);
-    assertThatThrownBy(() -> jwtTokenUtilService.validateRole("Bearer " + token, "admin"))
-        .hasMessageContaining("JWT expired");
-  }
-
-  @Test
-  void validateRoleTokenNoRolesExceptException() throws KlawNotAuthorizedException {
+  void validateRoleTokenNoRolesExceptException() {
     String username = "user123";
     String token =
         Jwts.builder()
@@ -160,7 +143,7 @@ class JwtTokenUtilServiceTest {
   }
 
   @Test
-  void validateRoleTokenIncorrectRolesExceptException() throws KlawNotAuthorizedException {
+  void validateRoleTokenIncorrectRolesExceptException() {
     String username = "user123";
     String token =
         Jwts.builder()

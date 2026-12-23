@@ -21,12 +21,14 @@ if [[ ! -f "$FILE_2" ]]; then
 fi
 
 BASE64_KEY="$(openssl rand -base64 32)"
+KLAW_APP_2_APP_BASE64_KEY="$(openssl rand -base64 32)"
 ENCRYPTOR_KEY="$(openssl rand -base64 32)"
 DEFAULT_SUPERADMIN_PASSWORD="$(openssl rand -base64 32)"
 
 tmp="$(mktemp)"
 # '|' is used as the sed delimiter because base64 output can contain '/'
-sed -e "s|klaw.core.app2app.base64.secret=|klaw.core.app2app.base64.secret=${BASE64_KEY}|g" \
+sed -e "s|klaw.clusterapi.access.base64.secret=|klaw.clusterapi.access.base64.secret=${BASE64_KEY}|g" \
+    -e "s|klaw.core.app2app.base64.secret=|klaw.core.app2app.base64.secret=${KLAW_APP_2_APP_BASE64_KEY}|g" \
     -e "s|klaw.jasypt.encryptor.secretkey=|klaw.jasypt.encryptor.secretkey=${ENCRYPTOR_KEY}|g" \
     -e "s|klaw.superadmin.default.password=|klaw.superadmin.default.password=${DEFAULT_SUPERADMIN_PASSWORD}|g" \
     "$FILE" > "$tmp"

@@ -80,7 +80,6 @@ public class UtilControllerServiceTest {
     ResetEntityCache resetEntityCache = utilMethods.getResetEntityCache();
     when(commonUtilsService.isHighAvailabilityEnabled()).thenReturn(true);
     when(commonUtilsService.isValidInternalServiceToken("Bearer valid-token")).thenReturn(true);
-    when(commonUtilsService.isValidInternalServiceToken("Bearer valid-token")).thenReturn(true);
     ApiResponse apiResponse =
         utilControllerService.resetCache(resetEntityCache, "Bearer valid-token");
     assertThat(apiResponse.getMessage()).isEqualTo(ApiResultStatus.SUCCESS.value);
