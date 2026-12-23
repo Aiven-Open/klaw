@@ -47,6 +47,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import javax.crypto.spec.SecretKeySpec;
+import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.codec.binary.Base64;
 import org.jasypt.util.text.BasicTextEncryptor;
@@ -108,6 +109,10 @@ public class CommonUtilsService {
 
   @Value("${klaw.core.app2app.base64.secret:#{''}}")
   private String app2AppApiSecret;
+
+  @Getter
+  @Value("${klaw.core.ha.enable:false}")
+  private boolean highAvailabilityEnabled;
 
   // Lazily initialized JWT parser for validating internal service tokens
   private volatile JwtParser jwtParser;
