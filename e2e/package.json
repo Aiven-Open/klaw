@@ -36,7 +36,7 @@
     "@playwright/test": "^1.66.1",
     "@types/node": "^20.19.43",
     "@typescript-eslint/parser": "^8.76.0",
-    "eslint": "^9.39.5",
+    "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
     "globals": "^17.15.0",
     "lint-staged": "^17.7.0",
