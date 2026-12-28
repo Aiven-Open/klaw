@@ -470,7 +470,9 @@ describe("MainNavigation.tsx", () => {
           const link = screen.getByRole(element, {
             name: new RegExp(name, "i"),
           });
-          index > 0 && expect(link).not.toHaveFocus();
+          if (index > 0) {
+            expect(link).not.toHaveFocus();
+          }
           await tabThroughBackward(numbersOfTabs);
 
           expect(link).toHaveFocus();

@@ -135,7 +135,7 @@ function TopicSettings() {
                   <Skeleton />
                 </Box>
                 <div>
-                  {/* eslint-disable-next-line @typescript-eslint/no-empty-function */}
+                  {}
                   <Button.Primary onClick={() => {}} disabled={true}>
                     Request topic deletion
                   </Button.Primary>

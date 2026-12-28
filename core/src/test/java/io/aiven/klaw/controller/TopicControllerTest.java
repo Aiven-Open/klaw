@@ -1,13 +1,18 @@
 package io.aiven.klaw.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -15,6 +20,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.aiven.klaw.UtilMethods;
+import io.aiven.klaw.helpers.KwConstants;
 import io.aiven.klaw.model.ApiResponse;
 import io.aiven.klaw.model.SyncTopicUpdates;
 import io.aiven.klaw.model.TopicInfo;
@@ -23,6 +29,7 @@ import io.aiven.klaw.model.enums.ApiResultStatus;
 import io.aiven.klaw.model.requests.TopicRequestModel;
 import io.aiven.klaw.model.response.SyncTopicsList;
 import io.aiven.klaw.model.response.TopicRequestsResponseModel;
+import io.aiven.klaw.model.response.TopicSyncResponseModel;
 import io.aiven.klaw.model.response.TopicTeamResponse;
 import io.aiven.klaw.service.TopicControllerService;
 import io.aiven.klaw.service.TopicSyncControllerService;
@@ -299,6 +306,59 @@ public class TopicControllerTest {
                 .accept(MediaType.APPLICATION_JSON))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.allTopicsCount", is(0)));
+  }
+
+  @Test
+  @Order(15)
+  public void getSyncTopicsReconciliationReturnsLoggedInUsersTenantNotDefaultTenant()
+      throws Exception {
+    when(topicSyncControllerService.getReconTopics(
+            anyString(),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyBoolean(),
+            anyBoolean(),
+            eq(null),
+            anyBoolean()))
+        .thenReturn(syncTopicsListWithTopic("topic-of-logged-in-users-tenant"));
+
+    mvcSync
+        .perform(
+            MockMvcRequestBuilders.get("/getSyncTopics")
+                .param("env", "1")
+                .param("pageNo", "1")
+                .param("topicnamesearch", "testtopic")
+                .param("showAllTopics", "false")
+                .contentType(MediaType.APPLICATION_JSON)
+                .accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(
+            jsonPath("$.resultSet[*].topicname", contains("topic-of-logged-in-users-tenant")))
+        .andExpect(
+            jsonPath("$.resultSet[*].topicname", not(hasItem("topic-of-the-default-tenant"))));
+
+    verify(topicSyncControllerService, never())
+        .getReconTopics(
+            anyString(),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyBoolean(),
+            anyBoolean(),
+            eq(KwConstants.DEFAULT_TENANT_ID),
+            anyBoolean());
+  }
+
+  private static SyncTopicsList syncTopicsListWithTopic(String topicName) {
+    TopicSyncResponseModel topic = new TopicSyncResponseModel();
+    topic.setTopicname(topicName);
+    SyncTopicsList syncTopicsList = new SyncTopicsList();
+    syncTopicsList.setResultSet(List.of(topic));
+    syncTopicsList.setAllTopicsCount(1);
+    return syncTopicsList;
   }
 
   @Test

@@ -70,7 +70,6 @@ function SchemaRequests() {
     refetchOnWindowFocus: true,
   });
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { mutate: deleteRequest, isLoading: deleteRequestIsLoading } =
     useMutation(deleteSchemaRequest, {
       onSuccess: async () => {

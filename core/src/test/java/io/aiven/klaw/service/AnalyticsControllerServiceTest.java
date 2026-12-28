@@ -538,26 +538,36 @@ class AnalyticsControllerServiceTest {
 
   @Test
   public void getActivityLogForTeamOverview() {
-    ChartsJsOverview chartsJsOverview = new ChartsJsOverview();
-    TeamOverview expected = new TeamOverview();
-    expected.setTopicsPerTeamPerEnvOverview(chartsJsOverview);
-    expected.setActivityLogOverview(chartsJsOverview);
+    ChartsJsOverview topicsPerTeamPerEnv = new ChartsJsOverview();
+    ChartsJsOverview activityLogOfLoggedInUsersTenant = new ChartsJsOverview();
+    activityLogOfLoggedInUsersTenant.setTitleForReport(
+        "activity log of the logged in user's tenant");
+    ChartsJsOverview activityLogOfDefaultTenant = new ChartsJsOverview();
+    activityLogOfDefaultTenant.setTitleForReport("activity log of the default tenant");
 
     Mockito.when(commonUtilsService.getCurrentUserName()).thenReturn(TestConstants.USERNAME);
     Mockito.when(commonUtilsService.getTenantId(TestConstants.USERNAME))
         .thenReturn(TestConstants.TENANT_ID);
     Mockito.when(commonUtilsService.getTeamId(TestConstants.USERNAME))
         .thenReturn(TestConstants.TEAM_ID);
-    Mockito.doReturn(chartsJsOverview)
+    Mockito.doReturn(topicsPerTeamPerEnv)
         .when(analyticsControllerService)
         .getTopicsPerTeamEnvOverview(TestConstants.TENANT_ID);
-    Mockito.doReturn(chartsJsOverview)
+    Mockito.doReturn(activityLogOfLoggedInUsersTenant)
         .when(analyticsControllerService)
-        .getActivityLogOverview(TestConstants.TEAM_ID, 101, NUMBER_OF_DAYS);
+        .getActivityLogOverview(TestConstants.TEAM_ID, TestConstants.TENANT_ID, NUMBER_OF_DAYS);
+    Mockito.doReturn(activityLogOfDefaultTenant)
+        .when(analyticsControllerService)
+        .getActivityLogOverview(
+            TestConstants.TEAM_ID, KwConstants.DEFAULT_TENANT_ID, NUMBER_OF_DAYS);
 
     TeamOverview actual =
         analyticsControllerService.getActivityLogForTeamOverview("true", NUMBER_OF_DAYS);
-    Assertions.assertEquals(expected, actual);
+
+    Assertions.assertSame(topicsPerTeamPerEnv, actual.getTopicsPerTeamPerEnvOverview());
+    Assertions.assertEquals(
+        activityLogOfLoggedInUsersTenant.getTitleForReport(),
+        actual.getActivityLogOverview().getTitleForReport());
   }
 
   @Test

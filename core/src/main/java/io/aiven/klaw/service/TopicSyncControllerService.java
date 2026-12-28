@@ -127,7 +127,7 @@ public class TopicSyncControllerService {
         }
         try {
           List<TopicSyncResponseModel> results =
-              getReconTopics(env.getId(), "-1", "", null, "false", false, false, 101, true)
+              getReconTopics(env.getId(), "-1", "", null, "false", false, false, tenantId, true)
                   .getResultSet();
 
           if (i == 0) {
@@ -209,6 +209,9 @@ public class TopicSyncControllerService {
       boolean scheduledThread)
       throws Exception {
     SyncTopicsList syncTopicsList = new SyncTopicsList();
+    if (tenantId == null) {
+      tenantId = commonUtilsService.getTenantId(getUserName());
+    }
 
     SyncTopicsList loadTopicsResponse =
         getSyncTopics(
@@ -235,15 +238,11 @@ public class TopicSyncControllerService {
 
     int allTopicsCount = topicRequestModelList.size();
 
-    Integer finalTenantId1 = tenantId;
+    Integer finalTenantId = tenantId;
     topicRequestModelList.forEach(
-        topicReq -> topicReq.setEnvironmentName(getEnvDetails(envId, finalTenantId1).getName()));
-    if (tenantId == null) {
-      tenantId = commonUtilsService.getTenantId(getUserName());
-    }
+        topicReq -> topicReq.setEnvironmentName(getEnvDetails(envId, finalTenantId).getName()));
 
     if (!"-1".equals(pageNo)) { // scheduler call
-      Integer finalTenantId = tenantId;
       topicRequestModelList =
           Pager.getItemsList(
               pageNo,

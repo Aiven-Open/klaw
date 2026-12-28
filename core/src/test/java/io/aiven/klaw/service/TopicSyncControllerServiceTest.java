@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -20,6 +21,7 @@ import io.aiven.klaw.dao.Topic;
 import io.aiven.klaw.dao.TopicRequest;
 import io.aiven.klaw.dao.UserInfo;
 import io.aiven.klaw.error.KlawException;
+import io.aiven.klaw.helpers.KwConstants;
 import io.aiven.klaw.helpers.db.rdbms.HandleDbRequestsJdbc;
 import io.aiven.klaw.model.ApiResponse;
 import io.aiven.klaw.model.KwTenantConfigModel;
@@ -27,6 +29,7 @@ import io.aiven.klaw.model.SyncBackTopics;
 import io.aiven.klaw.model.SyncTopicUpdates;
 import io.aiven.klaw.model.cluster.LoadTopicsResponse;
 import io.aiven.klaw.model.enums.ApiResultStatus;
+import io.aiven.klaw.model.enums.ClusterStatus;
 import io.aiven.klaw.model.enums.KafkaClustersType;
 import io.aiven.klaw.model.enums.KafkaFlavors;
 import io.aiven.klaw.model.enums.KafkaSupportedProtocol;
@@ -44,6 +47,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
@@ -677,6 +682,149 @@ public class TopicSyncControllerServiceTest {
       assertThat(response.getValidationStatus()).isEqualTo(null);
       assertThat(response.isValidatedTopic()).isTrue();
     }
+  }
+
+  @Test
+  @Order(24)
+  public void getReconSyncList_returnsOnlyDataOfLoggedInUsersTenant_notDefaultTenant()
+      throws Exception {
+    final int callerTenantId = 102;
+    final int defaultTenantId = KwConstants.DEFAULT_TENANT_ID;
+    stubUserInfo();
+    when(commonUtilsService.getTenantId(eq(USERNAME))).thenReturn(callerTenantId);
+    when(commonUtilsService.isNotAuthorizedUser(userDetails, PermissionType.SYNC_TOPICS))
+        .thenReturn(false);
+
+    // Tenant 102 (the caller): 14 topics are in sync, one more exists only on the cluster.
+    when(manageDatabase.getKafkaEnvList(eq(callerTenantId))).thenReturn(List.of(env, test));
+    when(manageDatabase.getClusters(eq(KafkaClustersType.KAFKA), eq(callerTenantId)))
+        .thenReturn(getKwClusters(1));
+    when(clusterApiService.getAllTopics(
+            anyString(),
+            any(KafkaSupportedProtocol.class),
+            anyString(),
+            anyString(),
+            eq(callerTenantId),
+            eq(false)))
+        .thenReturn(
+            generateClusterTopics(
+                6,
+                Stream.concat(
+                        IntStream.range(0, 14).mapToObj(i -> "Topic" + i),
+                        Stream.of("tenant102-new-topic"))
+                    .toArray(String[]::new)));
+    when(handleDbRequests.getSyncTopics(eq("1"), eq(null), eq(callerTenantId)))
+        .thenReturn(utilMethods.generateTopics(14));
+    when(manageDatabase.getTeamNameFromTeamId(eq(callerTenantId), eq(10))).thenReturn("Team1");
+
+    // Default tenant 101: other topics that exist only on its cluster, in an environment of its
+    // own.
+    Env defaultTenantEnv = new Env();
+    defaultTenantEnv.setId("1");
+    defaultTenantEnv.setClusterId(1);
+    defaultTenantEnv.setName("TENANT101-ENV");
+    when(manageDatabase.getKafkaEnvList(eq(defaultTenantId))).thenReturn(List.of(defaultTenantEnv));
+    when(manageDatabase.getClusters(eq(KafkaClustersType.KAFKA), eq(defaultTenantId)))
+        .thenReturn(getKwClusters(1));
+    when(clusterApiService.getAllTopics(
+            anyString(),
+            any(KafkaSupportedProtocol.class),
+            anyString(),
+            anyString(),
+            eq(defaultTenantId),
+            eq(false)))
+        .thenReturn(generateClusterTopics(6, "tenant101-secret-a", "tenant101-secret-b"));
+    when(handleDbRequests.getSyncTopics(eq("1"), eq(null), eq(defaultTenantId)))
+        .thenReturn(List.of());
+
+    // tenantId is null, as passed by the controller: the tenant has to come from the logged in user
+    SyncTopicsList syncTopics =
+        topicSyncControllerService.getReconTopics(
+            "1", "1", "", null, "false", false, false, null, false);
+
+    // only the data of tenant 102 comes back
+    assertThat(syncTopics.getResultSet())
+        .extracting(TopicSyncResponseModel::getTopicname)
+        .containsExactly("tenant102-new-topic");
+    assertThat(syncTopics.getResultSet())
+        .extracting(TopicSyncResponseModel::getEnvironmentName)
+        .containsOnly("DEV");
+    // nothing of tenant 101 comes back
+    assertThat(syncTopics.getResultSet())
+        .extracting(TopicSyncResponseModel::getTopicname)
+        .noneMatch(name -> name.startsWith("tenant101"));
+    assertThat(syncTopics.getResultSet())
+        .extracting(TopicSyncResponseModel::getEnvironmentName)
+        .doesNotContain("TENANT101-ENV");
+    // and tenant 101 was never even asked
+    verify(handleDbRequests, never()).getSyncTopics(any(), any(), eq(defaultTenantId));
+    verify(clusterApiService, never())
+        .getAllTopics(
+            anyString(), any(), anyString(), anyString(), eq(defaultTenantId), anyBoolean());
+  }
+
+  @Test
+  @Order(25)
+  public void getReconTopicsScheduled_reportsDataOfEachTenant_notDefaultTenant() throws Exception {
+    final int tenantId = 102;
+    final int defaultTenantId = KwConstants.DEFAULT_TENANT_ID;
+    // Environment ids are numbered per tenant, so both tenants have an environment with id "1".
+    Env tenantEnv = new Env();
+    tenantEnv.setId("1");
+    tenantEnv.setClusterId(1);
+    tenantEnv.setName("DEV102");
+    tenantEnv.setEnvStatus(ClusterStatus.ONLINE);
+    Env defaultTenantEnv = new Env();
+    defaultTenantEnv.setId("1");
+    defaultTenantEnv.setClusterId(1);
+    defaultTenantEnv.setName("DEV101");
+    defaultTenantEnv.setEnvStatus(ClusterStatus.ONLINE);
+
+    when(manageDatabase.getEnvsOfTenantsMap()).thenReturn(Map.of(tenantId, List.of("1")));
+    when(manageDatabase.getTenantMap()).thenReturn(Map.of(tenantId, "Tenant102"));
+    when(manageDatabase.getKafkaEnvList(eq(tenantId))).thenReturn(List.of(tenantEnv));
+    when(manageDatabase.getKafkaEnvList(eq(defaultTenantId))).thenReturn(List.of(defaultTenantEnv));
+    when(manageDatabase.getClusters(eq(KafkaClustersType.KAFKA), eq(tenantId)))
+        .thenReturn(getKwClusters(1));
+    when(manageDatabase.getClusters(eq(KafkaClustersType.KAFKA), eq(defaultTenantId)))
+        .thenReturn(getKwClusters(1));
+
+    // topic that exists only on the cluster of tenant 102
+    when(clusterApiService.getAllTopics(
+            anyString(),
+            any(KafkaSupportedProtocol.class),
+            anyString(),
+            anyString(),
+            eq(tenantId),
+            eq(false)))
+        .thenReturn(generateClusterTopics(6, "tenant102-only-topic"));
+    when(handleDbRequests.getSyncTopics(eq("1"), eq(null), eq(tenantId))).thenReturn(List.of());
+    // topic that exists only on the cluster of the default tenant 101
+    when(clusterApiService.getAllTopics(
+            anyString(),
+            any(KafkaSupportedProtocol.class),
+            anyString(),
+            anyString(),
+            eq(defaultTenantId),
+            eq(false)))
+        .thenReturn(generateClusterTopics(6, "tenant101-secret-topic"));
+    when(handleDbRequests.getSyncTopics(eq("1"), eq(null), eq(defaultTenantId)))
+        .thenReturn(List.of());
+
+    topicSyncControllerService.getReconTopicsScheduled();
+
+    ArgumentCaptor<String> reportCaptor = ArgumentCaptor.forClass(String.class);
+    verify(mailService, times(1))
+        .sendReconMailToAdmin(
+            anyString(), reportCaptor.capture(), eq("Tenant102"), eq(tenantId), any());
+    assertThat(reportCaptor.getValue())
+        .contains("tenant102-only-topic")
+        .contains("DEV102")
+        .doesNotContain("tenant101")
+        .doesNotContain("DEV101");
+    verify(clusterApiService, never())
+        .getAllTopics(
+            anyString(), any(), anyString(), anyString(), eq(defaultTenantId), anyBoolean());
   }
 
   @Test

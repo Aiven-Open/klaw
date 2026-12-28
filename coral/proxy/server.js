@@ -1,27 +1,13 @@
 // eslint allowAsImport: "True"
 
-// eslint-disable-next-line no-undef
 const http = require("http");
-// eslint-disable-next-line no-undef
+
 const httpProxy = require("http-proxy");
-// eslint-disable-next-line no-undef
+
 const HttpProxyRules = require("http-proxy-rules");
-const {
-  proxyPort,
-  proxyConfigurations,
-  verboseMode,
-  // eslint-disable-next-line no-undef
-} = require("./config");
-const {
-  printRulesAsTable,
-  isPrintableRequest,
-  // eslint-disable-next-line no-undef
-} = require("./rules");
-const {
-  getAllRules,
-  buildProxyRulesConfig,
-  // eslint-disable-next-line no-undef
-} = require("./rules");
+const { proxyPort, proxyConfigurations, verboseMode } = require("./config");
+const { printRulesAsTable, isPrintableRequest } = require("./rules");
+const { getAllRules, buildProxyRulesConfig } = require("./rules");
 
 const defaultLocalhostAddress = "http://localhost";
 const ruleConfigs = buildProxyRulesConfig(

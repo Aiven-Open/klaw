@@ -12,8 +12,6 @@ type LoadingTableProps = {
   columns: LoadingTableColumn[];
 };
 
-//eslint-disable-next-line @typescript-eslint/no-explicit-any
-
 function LoadingTable({ rowLength, columns }: LoadingTableProps) {
   const columnsEmptyTable = columns.map((column, index) => {
     return {

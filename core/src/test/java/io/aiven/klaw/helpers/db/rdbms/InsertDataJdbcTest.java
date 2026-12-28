@@ -3,10 +3,13 @@ package io.aiven.klaw.helpers.db.rdbms;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import io.aiven.klaw.UtilMethods;
 import io.aiven.klaw.dao.*;
+import io.aiven.klaw.helpers.KwConstants;
 import io.aiven.klaw.model.enums.ApiResultStatus;
 import io.aiven.klaw.repository.AclRepo;
 import io.aiven.klaw.repository.AclRequestsRepo;
@@ -17,6 +20,7 @@ import io.aiven.klaw.repository.MessageSchemaRepo;
 import io.aiven.klaw.repository.RegisterInfoRepo;
 import io.aiven.klaw.repository.SchemaRequestRepo;
 import io.aiven.klaw.repository.TeamRepo;
+import io.aiven.klaw.repository.TenantRepo;
 import io.aiven.klaw.repository.TopicRepo;
 import io.aiven.klaw.repository.TopicRequestsRepo;
 import io.aiven.klaw.repository.UserInfoRepo;
@@ -31,6 +35,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -41,6 +46,7 @@ public class InsertDataJdbcTest {
   @Mock private UserInfoRepo userInfoRepo;
   @Mock private RegisterInfoRepo registerInfoRepo;
   @Mock private TeamRepo teamRepo;
+  @Mock private TenantRepo tenantRepo;
 
   @Mock private KwEntitySequenceRepo kwEntitySequenceRepo;
 
@@ -76,6 +82,7 @@ public class InsertDataJdbcTest {
     ReflectionTestUtils.setField(insertData, "topicRequestsRepo", topicRequestsRepo);
     ReflectionTestUtils.setField(insertData, "topicRepo", topicRepo);
     ReflectionTestUtils.setField(insertData, "teamRepo", teamRepo);
+    ReflectionTestUtils.setField(insertData, "tenantRepo", tenantRepo);
     ReflectionTestUtils.setField(insertData, "userInfoRepo", userInfoRepo);
     ReflectionTestUtils.setField(insertData, "activityLogRepo", activityLogRepo);
     ReflectionTestUtils.setField(insertData, "jdbcSelectHelper", jdbcSelectHelper);
@@ -152,6 +159,47 @@ public class InsertDataJdbcTest {
     String result = insertData.insertIntoUsers(utilMethods.getUserInfoMockDao());
     when(userInfoRepo.findById(anyString())).thenReturn(java.util.Optional.of(new UserInfo()));
     assertThat(result).isEqualTo(ApiResultStatus.SUCCESS.value);
+  }
+
+  @Test
+  public void addNewTenant_firstTenantBecomesTheDefaultTenant() {
+    when(tenantRepo.getMaxTenantId()).thenReturn(null);
+    KwTenants newTenant = new KwTenants();
+
+    String result = insertData.addNewTenant(newTenant);
+
+    assertThat(result).isEqualTo(ApiResultStatus.SUCCESS.value);
+    ArgumentCaptor<KwTenants> saved = ArgumentCaptor.forClass(KwTenants.class);
+    verify(tenantRepo).save(saved.capture());
+    assertThat(saved.getValue().getTenantId()).isEqualTo(KwConstants.DEFAULT_TENANT_ID);
+  }
+
+  @Test
+  public void addNewTenant_nextTenantGetsTheNextFreeId() {
+    when(tenantRepo.getMaxTenantId()).thenReturn(105);
+    KwTenants newTenant = new KwTenants();
+
+    String result = insertData.addNewTenant(newTenant);
+
+    assertThat(result).isEqualTo(ApiResultStatus.SUCCESS.value);
+    ArgumentCaptor<KwTenants> saved = ArgumentCaptor.forClass(KwTenants.class);
+    verify(tenantRepo).save(saved.capture());
+    assertThat(saved.getValue().getTenantId()).isEqualTo(106);
+  }
+
+  @Test
+  public void addNewTenant_existingTenantIsUpdatedAndKeepsItsId() {
+    KwTenants existing = new KwTenants();
+    existing.setTenantId(103);
+    when(tenantRepo.findById(103)).thenReturn(Optional.of(existing));
+
+    String result = insertData.addNewTenant(existing);
+
+    assertThat(result).isEqualTo(ApiResultStatus.SUCCESS.value);
+    verify(tenantRepo, never()).getMaxTenantId();
+    ArgumentCaptor<KwTenants> saved = ArgumentCaptor.forClass(KwTenants.class);
+    verify(tenantRepo).save(saved.capture());
+    assertThat(saved.getValue().getTenantId()).isEqualTo(103);
   }
 
   @Test

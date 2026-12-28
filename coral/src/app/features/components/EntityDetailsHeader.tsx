@@ -7,8 +7,8 @@ import {
 } from "@aivenio/aquarium";
 import database from "@aivenio/aquarium/dist/src/icons/database";
 import { DisabledButtonTooltip } from "src/app/components/DisabledButtonTooltip";
-import { InternalLinkButton } from "src/app/components/InternalLinkButton";
-import { BreadCrumbsWithLinks } from "src/app/pages/BreadCrumbsWithLinks";
+import { Link } from "src/app/components/Link";
+import { BreadCrumbsWithLinks } from "src/app/components/BreadCrumbsWithLinks";
 import { EnvironmentInfo } from "src/domain/environment";
 
 type TopicOverviewHeaderProps = {
@@ -108,12 +108,12 @@ function EntityDetailsHeader(props: TopicOverviewHeaderProps) {
           )}
         </Box>
         {showEditButton && !hasPendingRequest && (
-          <InternalLinkButton
-            href={entityEditLink}
+          <Link.Button
+            to={entityEditLink}
             disabled={!entityExists || entityUpdating}
           >
             {`Edit ${entity.type}`}
-          </InternalLinkButton>
+          </Link.Button>
         )}
 
         {showEditButton && hasPendingRequest && (

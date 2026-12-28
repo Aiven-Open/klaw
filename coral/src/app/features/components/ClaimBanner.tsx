@@ -1,5 +1,5 @@
 import { Alert, Banner, Box, Button, Spacing } from "@aivenio/aquarium";
-import { InternalLinkButton } from "src/app/components/InternalLinkButton";
+import { Link } from "src/app/components/Link";
 import illustration from "src/app/images/topic-details-banner-Illustration.svg";
 
 interface ClaimBannerProps {
@@ -25,7 +25,7 @@ const ClaimBanner = ({
 }: ClaimBannerProps) => {
   // if there is an open claim request, hasOpenRequestOnAnyEnv is true, too
   if (hasOpenRequestOnAnyEnv && !hasOpenClaimRequest) {
-    // We do not render an InternalLinkButton to the Requests page for this state...
+    // We do not render a Link.Button to the Requests page for this state...
     // .. because a user cannot see the requests opened by members of other teams
     return (
       <Banner image={illustration} layout="vertical" title={""}>
@@ -45,11 +45,11 @@ const ClaimBanner = ({
           Your team cannot claim ownership at this time. A claim request for{" "}
           {entityName} is already in progress.
         </Box>
-        <InternalLinkButton
-          href={`/requests/${entityType}s?search=${entityName}&requestType=CLAIM&status=CREATED&page=1`}
+        <Link.Button
+          to={`/requests/${entityType}s?search=${entityName}&requestType=CLAIM&status=CREATED&page=1`}
         >
           View request
-        </InternalLinkButton>
+        </Link.Button>
       </Banner>
     );
   }

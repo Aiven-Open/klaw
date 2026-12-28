@@ -1126,10 +1126,10 @@ public class ClusterApiService {
     }
   }
 
-  public Map<String, String> retrieveMetrics(String jmxUrl, String objectName)
+  public Map<String, String> retrieveMetrics(String jmxUrl, String objectName, int tenantId)
       throws KlawException {
     log.info("retrieveMetrics {} {}", jmxUrl, objectName);
-    getClusterApiProperties(101);
+    getClusterApiProperties(tenantId);
     try {
       MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
       params.add("jmxUrl", jmxUrl);

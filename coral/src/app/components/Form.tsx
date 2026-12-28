@@ -224,7 +224,7 @@ function _NumberInput<T extends FieldValues>({
 }
 
 const NumberInputMemo = memo(
-  _NumberInput, // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  _NumberInput,
   (_prev: FormRegisterProps, _next: FormRegisterProps) => {
     return false;
   }
@@ -457,7 +457,6 @@ function _NativeSelect<T extends FieldValues>({
               // - not set an empty value which may throw off the rest of validation in the form
               // - keep the field validation in case of required field
               if (option.target.value === "") {
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
                 return form.trigger(name);
               }
 
@@ -512,7 +511,6 @@ function _SubmitButton<T extends FieldValues>({
 
 const SubmitButtonMemo = memo(
   _SubmitButton,
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   (_prev: FormRegisterProps, _next: FormRegisterProps) => {
     return false;
   }

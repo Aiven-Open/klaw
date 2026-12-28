@@ -1,6 +1,6 @@
 import { TopicOverview } from "src/domain/topic";
 import { PromotionBanner } from "src/app/features/topics/details/components/PromotionBanner";
-import { InternalLinkButton } from "src/app/components/InternalLinkButton";
+import { Link } from "src/app/components/Link";
 
 interface TopicPromotionBannerProps {
   topicPromotionDetails: TopicOverview["topicPromotionDetails"];
@@ -28,11 +28,11 @@ const TopicPromotionBanner = ({
         hasOpenClaimRequest={hasOpenClaimRequest}
         type={"topic"}
         promoteElement={
-          <InternalLinkButton
-            href={`/topic/${topicName}/request-promotion?sourceEnv=${topicPromotionDetails.sourceEnv}&targetEnv=${topicPromotionDetails.targetEnvId}`}
+          <Link.Button
+            to={`/topic/${topicName}/request-promotion?sourceEnv=${topicPromotionDetails.sourceEnv}&targetEnv=${topicPromotionDetails.targetEnvId}`}
           >
             Promote
-          </InternalLinkButton>
+          </Link.Button>
         }
         hasError={false}
         errorMessage={""}

@@ -95,7 +95,7 @@ async function createStringifiedHtml(markdownString: string) {
         .process(markdownString);
 
       return String(result) as StringifiedHtmlBrand;
-    } catch (error) {
+    } catch {
       // Throw specific error to show clear information to users
       throw Error(
         "Something went wrong while transforming the documentation into the right format to save."

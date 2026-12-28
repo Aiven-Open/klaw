@@ -3,6 +3,7 @@ package io.aiven.klaw.helpers.db.rdbms;
 import static org.springframework.beans.BeanUtils.copyProperties;
 
 import io.aiven.klaw.dao.*;
+import io.aiven.klaw.helpers.KwConstants;
 import io.aiven.klaw.model.enums.ApiResultStatus;
 import io.aiven.klaw.model.enums.EntityType;
 import io.aiven.klaw.model.enums.RequestStatus;
@@ -490,7 +491,7 @@ public class InsertDataJdbc {
 
     Integer maxTenantId = tenantRepo.getMaxTenantId();
     if (maxTenantId == null) {
-      maxTenantId = 101;
+      maxTenantId = KwConstants.DEFAULT_TENANT_ID;
     } else {
       maxTenantId = maxTenantId + 1;
     }

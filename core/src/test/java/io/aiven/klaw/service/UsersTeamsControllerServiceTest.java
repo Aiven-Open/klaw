@@ -1369,14 +1369,13 @@ public class UsersTeamsControllerServiceTest {
   @ParameterizedTest
   @MethodSource
   public void getSwitchTeams(String userId, Set<Integer> teamIds, boolean setSwitchTeams) {
-    String testUserName = "testUserName";
-
     userInfo.setSwitchTeams(setSwitchTeams);
     userInfo.setSwitchAllowedTeamIds(teamIds);
 
     when(handleDbRequests.getUsersInfo(userId)).thenReturn(userInfo);
-    when(mailService.getUserName(any())).thenReturn(testUserName);
-    when(commonUtilsService.getTenantId(testUserName)).thenReturn(TEST_TENANT_ID);
+    // the caller is the user themselves (self-access is allowed)
+    when(mailService.getUserName(any())).thenReturn(userId);
+    when(commonUtilsService.getTenantId(userId)).thenReturn(TEST_TENANT_ID);
     for (Integer teamId : teamIds) {
       when(manageDatabase.getTeamNameFromTeamId(TEST_TENANT_ID, teamId))
           .thenReturn(String.format("team%d", teamId));
@@ -1407,6 +1406,41 @@ public class UsersTeamsControllerServiceTest {
         Arguments.of("testuser", Collections.emptySet(), false),
         Arguments.of("testuser1", Set.of(1), true),
         Arguments.of("testuser2", Set.of(1, 2), true));
+  }
+
+  @Test
+  public void getSwitchTeamsOfOtherUserReturnsEmpty() {
+    // caller is someone else and not a user admin -> no data (fix for IDOR, #3115)
+    userInfo.setSwitchTeams(true);
+    userInfo.setSwitchAllowedTeamIds(Set.of(1, 2));
+
+    when(handleDbRequests.getUsersInfo("otherUser")).thenReturn(userInfo);
+    when(mailService.getUserName(any())).thenReturn("testUserName");
+    when(commonUtilsService.isNotAuthorizedUser(any(), any(PermissionType.class))).thenReturn(true);
+
+    List<TeamModelResponse> responses = usersTeamsControllerService.getSwitchTeams("otherUser");
+
+    assertThat(responses).isEmpty();
+  }
+
+  @Test
+  public void updateUserTeamFromSwitchTeamsOfOtherUserNotAuthorized() {
+    // caller is someone else and not a user admin -> NOT_AUTHORIZED (fix for IDOR, #3115)
+    UserInfoModel userInfoModel = utilMethods.getUserInfoMock();
+
+    userInfo.setSwitchTeams(true);
+    userInfo.setSwitchAllowedTeamIds(Set.of(userInfoModel.getTeamId()));
+
+    when(handleDbRequests.getUsersInfo(userInfoModel.getUsername())).thenReturn(userInfo);
+    when(mailService.getUserName(any())).thenReturn("someOtherUser");
+    when(commonUtilsService.isNotAuthorizedUser(any(), any(PermissionType.class))).thenReturn(true);
+
+    ApiResponse apiResponse =
+        usersTeamsControllerService.updateUserTeamFromSwitchTeams(userInfoModel);
+
+    assertThat(apiResponse.isSuccess()).isFalse();
+    assertThat(apiResponse.getMessage()).isEqualTo(ApiResponse.NOT_AUTHORIZED.getMessage());
+    verify(handleDbRequests, never()).updateUserTeam(anyString(), anyInt());
   }
 
   @ParameterizedTest
@@ -1991,6 +2025,8 @@ public class UsersTeamsControllerServiceTest {
     userInfo.setSwitchAllowedTeamIds(Set.of(userInfoModel.getTeamId()));
 
     when(handleDbRequests.getUsersInfo(userInfoModel.getUsername())).thenReturn(userInfo);
+    // the caller is the user themselves (self-switch is allowed)
+    when(mailService.getUserName(any())).thenReturn(userInfoModel.getUsername());
 
     return userInfoModel;
   }

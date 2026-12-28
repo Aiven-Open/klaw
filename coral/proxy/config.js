@@ -27,11 +27,10 @@ const klawCoreConfig = {
   },
 };
 
-// eslint-disable-next-line no-undef
 module.exports = {
   proxyConfigurations: [proxyConfig, coralConfig, klawCoreConfig],
   proxyPort: ports.proxy,
-  // eslint-disable-next-line no-undef
+
   verboseMode: process.env.VERBOSE === "true",
   // with verboseMode true, we will print all requests
   // handled, which can help debugging

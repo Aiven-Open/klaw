@@ -3,6 +3,7 @@ package io.aiven.klaw.service;
 import io.aiven.klaw.config.ManageDatabase;
 import io.aiven.klaw.dao.KwMetrics;
 import io.aiven.klaw.error.KlawException;
+import io.aiven.klaw.helpers.KwConstants;
 import io.aiven.klaw.model.charts.ChartsJsOverview;
 import io.aiven.klaw.model.charts.JmxOverview;
 import java.util.*;
@@ -50,7 +51,9 @@ public class MetricsControllerService {
     String jmxUrl = "service:jmx:rmi:///jndi/rmi://localhost:9996/jmxrmi";
 
     try {
-      Map<String, String> metrics = clusterApiService.retrieveMetrics(jmxUrl, metricsObjectName);
+      Map<String, String> metrics =
+          clusterApiService.retrieveMetrics(
+              jmxUrl, metricsObjectName, KwConstants.DEFAULT_TENANT_ID);
       KwMetrics kwMetrics =
           KwMetrics.builder()
               .metricsTime(new Date().getTime() + "")

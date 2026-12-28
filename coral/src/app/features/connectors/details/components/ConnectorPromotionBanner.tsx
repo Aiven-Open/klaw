@@ -1,5 +1,5 @@
 import { PromotionBanner } from "src/app/features/topics/details/components/PromotionBanner";
-import { InternalLinkButton } from "src/app/components/InternalLinkButton";
+import { Link } from "src/app/components/Link";
 
 //@TODO replace when api is ready
 // eslint-disable-next-line import/exports-last
@@ -43,11 +43,11 @@ const ConnectorPromotionBanner = ({
         hasOpenClaimRequest={hasOpenClaimRequest}
         type={"connector"}
         promoteElement={
-          <InternalLinkButton
-            href={`/connector/${connectorName}/request-promotion?sourceEnv=${connectorPromotionDetails.sourceEnv}&targetEnv=${connectorPromotionDetails.targetEnvId}`}
+          <Link.Button
+            to={`/connector/${connectorName}/request-promotion?sourceEnv=${connectorPromotionDetails.sourceEnv}&targetEnv=${connectorPromotionDetails.targetEnvId}`}
           >
             Promote
-          </InternalLinkButton>
+          </Link.Button>
         }
         hasError={false}
         errorMessage={""}

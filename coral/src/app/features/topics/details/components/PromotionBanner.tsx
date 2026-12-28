@@ -1,6 +1,6 @@
 import { Alert, Banner, Box, Spacing } from "@aivenio/aquarium";
 import { ReactElement } from "react";
-import { InternalLinkButton } from "src/app/components/InternalLinkButton";
+import { Link } from "src/app/components/Link";
 import illustration from "src/app/images/topic-details-banner-Illustration.svg";
 import { PromotionStatus } from "src/domain/promotion";
 
@@ -117,7 +117,7 @@ const PromotionBanner = ({
         <Box component={"p"} marginBottom={"l1"}>
           {text}
         </Box>
-        <InternalLinkButton href={link}>View request</InternalLinkButton>
+        <Link.Button to={link}>View request</Link.Button>
       </Banner>
     );
   }

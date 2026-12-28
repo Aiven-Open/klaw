@@ -134,7 +134,7 @@ function ConnectorSettings() {
                   <Skeleton />
                 </Box>
                 <div>
-                  {/* eslint-disable-next-line @typescript-eslint/no-empty-function */}
+                  {}
                   <Button.Primary onClick={() => {}} disabled={true}>
                     Request connector deletion
                   </Button.Primary>
