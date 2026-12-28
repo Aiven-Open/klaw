@@ -538,7 +538,7 @@ public class ServerConfigService {
       throws KlawException, KlawNotAuthorizedException {
     ConnectivityStatus connectivityStatus = new ConnectivityStatus();
     int tenantId = commonUtilsService.getTenantId(getUserName());
-    if (Objects.equals(tenantId, KwConstants.DEFAULT_TENANT_ID)) {
+    if (!Objects.equals(tenantId, KwConstants.DEFAULT_TENANT_ID)) {
       throw new KlawNotAuthorizedException(
           "Only the Tenant admin may test and change the cluster api connection");
     }

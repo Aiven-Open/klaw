@@ -1696,7 +1696,7 @@ public class AclControllerServiceTest {
 
   @ParameterizedTest
   @Order(51)
-  @CsvSource(value = {"team,env,serviceName,none"})
+  @CsvSource(value = {"team", "env", "serviceName", "none"})
   public void getAivenServiceAccountDetailsValidationFailures(String failureType)
       throws KlawException {
     String reqNo = "101";

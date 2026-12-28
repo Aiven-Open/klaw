@@ -1162,7 +1162,8 @@ public class AclControllerService {
       // And the acl environment matches the envId
       if (!Objects.equals(acl.getTeamId(), commonUtilsService.getTeamId(loggedInUser))
           || !Objects.equals(acl.getEnvironment(), envId)
-          || !Objects.equals(acl.getAclssl(), serviceAccount)) {
+          || !Objects.equals(acl.getAclssl(), serviceAccount)
+          || !Objects.equals(acl.getTopicname(), topicName)) {
         return new ServiceAccountDetails();
       }
 
