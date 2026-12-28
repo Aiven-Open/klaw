@@ -97,7 +97,7 @@
     "lint-staged": "^15.5.1",
     "lodash": "^4.18.1",
     "msw": "^2.15.0",
-    "openapi-typescript": "^7.8.0",
+    "openapi-typescript": "^7.13.0",
     "prettier": "^3.6.2",
     "prop-types": "^15.8.1",
     "react-aria": "^3.41.1",
