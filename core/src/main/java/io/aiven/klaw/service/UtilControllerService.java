@@ -618,6 +618,9 @@ public class UtilControllerService implements InitializingBean {
         commonUtilsService.isValidInternalServiceToken(authorizationHeader);
 
     if (isInternalServiceCall) {
+      if (!commonUtilsService.isHighAvailabilityEnabled()) {
+        return ApiResponse.notOk("UnAuthorized");
+      }
       log.info("Reset cache triggered by internal service on instance {}", resetEntityCache);
     } else {
       // For regular user requests, check authentication and authorization
@@ -625,7 +628,8 @@ public class UtilControllerService implements InitializingBean {
         log.warn("Unauthorized attempt to reset cache by anonymous user");
         return ApiResponse.NOT_AUTHORIZED;
       }
-      // Check for UPDATE_SERVERCONFIG permission for non-internal calls
+      // Check for UPDATE_SERVERCONFIG permission for non-internal calls block internal calls when
+      // HA mode not enabled
       if (commonUtilsService.isNotAuthorizedUser(
           commonUtilsService.getPrincipal(), PermissionType.UPDATE_SERVERCONFIG)) {
         log.warn(

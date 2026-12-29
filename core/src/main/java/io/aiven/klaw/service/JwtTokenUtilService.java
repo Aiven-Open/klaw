@@ -68,8 +68,8 @@ public class JwtTokenUtilService implements InitializingBean {
     Claims claims = getAllClaimsFromToken(token);
     UserDetails user = userDetailsService.loadUserByUsername(getUsernameFromToken(token));
     if (user == null
-        && !validateToken(token)
-        && !claims.get("Roles", List.class).containsAll(List.<String>of(expectedRole))) {
+        || !validateToken(token)
+        || !claims.get("Roles", List.class).containsAll(List.<String>of(expectedRole))) {
       throw new KlawNotAuthorizedException("UnAuthorized");
     }
   }
