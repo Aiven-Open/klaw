@@ -878,11 +878,15 @@ public class AclControllerService {
       return ApiResponse.notOk(REQ_ERR_101);
     }
 
-    if (manageDatabase.getTopicsForTenant(tenantId).stream()
-        .noneMatch(
-            topic ->
-                topic.getEnvironment().equals(aclReq.getEnvironment())
-                    && aclReq.getTopicname().equals(topic.getTopicname()))) {
+    // A PREFIXED request names a topic prefix, not a topic, so the exact-name check applies to
+    // other patterns only (createAcl skips its topic check the same way).
+    boolean prefixedRequest = AclPatternType.PREFIXED.value.equals(aclReq.getAclPatternType());
+    if (!prefixedRequest
+        && manageDatabase.getTopicsForTenant(tenantId).stream()
+            .noneMatch(
+                topic ->
+                    topic.getEnvironment().equals(aclReq.getEnvironment())
+                        && aclReq.getTopicname().equals(topic.getTopicname()))) {
       return ApiResponse.notOk(ACL_ERR_101);
     }
 

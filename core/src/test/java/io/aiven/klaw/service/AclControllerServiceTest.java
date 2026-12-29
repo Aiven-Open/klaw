@@ -536,6 +536,36 @@ public class AclControllerServiceTest {
     assertThat(apiResp.isSuccess()).isTrue();
   }
 
+  // Regression #3035: a PREFIXED request holds a topic prefix, so approval must not require a
+  // topic named exactly like the prefix.
+  @Test
+  @Order(53)
+  public void approveAclRequestsPrefixedAclWithoutTopicNamedLikePrefix()
+      throws KlawException, KlawBadRequestException {
+    AclRequests aclReq = getAclRequestDao();
+    aclReq.setTopicname("orders-");
+    aclReq.setAclPatternType(AclPatternType.PREFIXED.value);
+
+    stubUserInfo();
+    when(handleDbRequests.getAclRequest(anyInt(), anyInt())).thenReturn(aclReq);
+    when(clusterApiService.approveAclRequests(any(), anyInt()))
+        .thenReturn(new ResponseEntity<>(ApiResponse.SUCCESS, HttpStatus.OK));
+    when(handleDbRequests.updateAclRequest(any(), any(), anyMap(), anyBoolean()))
+        .thenReturn(ApiResultStatus.SUCCESS.value);
+    when(commonUtilsService.getEnvsFromUserId(anyString()))
+        .thenReturn(new HashSet<>(Collections.singletonList("1")));
+    when(commonUtilsService.isNotAuthorizedUser(userDetails, PermissionType.APPROVE_SUBSCRIPTIONS))
+        .thenReturn(false);
+    Topic t1 = new Topic();
+    t1.setTopicname("orders-created"); // matches the prefix, not equal to it
+    t1.setEnvironment("1");
+    when(manageDatabase.getTopicsForTenant(anyInt())).thenReturn(List.of(t1));
+
+    ApiResponse apiResp = aclControllerService.approveAclRequests("112");
+    assertThat(apiResp.isSuccess()).isTrue();
+    verify(clusterApiService).approveAclRequests(any(), anyInt());
+  }
+
   @Test
   @Order(17)
   public void approveAclRequestsWithAivenAcl() throws KlawException, KlawBadRequestException {
