@@ -1,5 +1,6 @@
 package io.aiven.klaw.service;
 
+import static io.aiven.klaw.error.KlawErrorMessages.REQ_ERR_101;
 import static io.aiven.klaw.error.KlawErrorMessages.SCHEMA_ERR_101;
 import static io.aiven.klaw.error.KlawErrorMessages.SCHEMA_ERR_102;
 import static io.aiven.klaw.error.KlawErrorMessages.SCHEMA_ERR_103;
@@ -244,6 +245,10 @@ public class SchemaRegistryControllerService {
     if (Objects.equals(schemaRequest.getRequestor(), userDetails))
       return ApiResponse.notOk(SCHEMA_ERR_101);
 
+    if (!RequestStatus.CREATED.value.equals(schemaRequest.getRequestStatus())) {
+      return ApiResponse.notOk(REQ_ERR_101);
+    }
+
     final Set<String> allowedEnvIdSet = commonUtilsService.getEnvsFromUserId(getUserName());
 
     if (!allowedEnvIdSet.contains(schemaRequest.getEnvironment())) {
@@ -429,6 +434,14 @@ public class SchemaRegistryControllerService {
     HandleDbRequests dbHandle = manageDatabase.getHandleDbRequests();
     SchemaRequest schemaRequest =
         dbHandle.getSchemaRequest(Integer.parseInt(avroSchemaId), tenantId);
+
+    if (Objects.equals(schemaRequest.getRequestor(), userDetails))
+      return ApiResponse.notOk(SCHEMA_ERR_101);
+
+    if (!RequestStatus.CREATED.value.equals(schemaRequest.getRequestStatus())) {
+      return ApiResponse.notOk(REQ_ERR_101);
+    }
+
     final Set<String> allowedEnvIdSet = commonUtilsService.getEnvsFromUserId(getUserName());
 
     if (!allowedEnvIdSet.contains(schemaRequest.getEnvironment())) {

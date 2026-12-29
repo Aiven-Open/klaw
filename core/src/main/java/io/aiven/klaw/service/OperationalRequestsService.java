@@ -3,6 +3,7 @@ package io.aiven.klaw.service;
 import static io.aiven.klaw.error.KlawErrorMessages.OP_REQS_ERR_101;
 import static io.aiven.klaw.error.KlawErrorMessages.OP_REQS_ERR_102;
 import static io.aiven.klaw.error.KlawErrorMessages.OP_REQS_ERR_103;
+import static io.aiven.klaw.error.KlawErrorMessages.OP_REQS_ERR_104;
 import static io.aiven.klaw.error.KlawErrorMessages.REQ_ERR_101;
 import static io.aiven.klaw.error.KlawErrorMessages.TOPICS_ERR_101;
 import static io.aiven.klaw.service.MailUtils.MailType.RESET_CONSUMER_OFFSET_DENIED;
@@ -407,6 +408,14 @@ public class OperationalRequestsService {
     OperationalRequest operationalRequest =
         dbHandle.getOperationalRequest(Integer.parseInt(reqId), tenantId);
 
+    if (Objects.equals(operationalRequest.getRequestor(), userName)) {
+      return ApiResponse.notOk(OP_REQS_ERR_104);
+    }
+
+    if (!RequestStatus.CREATED.value.equals(operationalRequest.getRequestStatus())) {
+      return ApiResponse.notOk(REQ_ERR_101);
+    }
+
     // team ownership: approver must belong to the requesting team
     if (!Objects.equals(
         operationalRequest.getRequestingTeamId(), commonUtilsService.getTeamId(userName))) {
@@ -557,6 +566,10 @@ public class OperationalRequestsService {
     OperationalRequest operationalRequest =
         dbHandle.getOperationalRequestsForId(
             Integer.parseInt(reqId), commonUtilsService.getTenantId(userName));
+
+    if (Objects.equals(operationalRequest.getRequestor(), userName)) {
+      return ApiResponse.notOk(OP_REQS_ERR_104);
+    }
 
     if (!RequestStatus.CREATED.value.equals(operationalRequest.getRequestStatus())) {
       return ApiResponse.notOk(REQ_ERR_101);
