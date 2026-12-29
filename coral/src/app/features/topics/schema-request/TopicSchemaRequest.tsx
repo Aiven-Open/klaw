@@ -8,9 +8,9 @@ import {
 } from "@aivenio/aquarium";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useRequestFormClose } from "src/app/hooks/useRequestFormClose";
 import { AsyncNativeSelectWrapper } from "src/app/components/AsyncNativeSelectWrapper";
-import { Dialog } from "src/app/components/Dialog";
 import {
   Checkbox,
   Form,
@@ -51,13 +51,15 @@ type TopicSchemaRequestProps = {
 // Since that is are important test cases, I opted for the bad practice rather in order to
 // be able to add this tests. I created na issue in GitHub related to MonacoEditor testing already.
 function TopicSchemaRequest(props: TopicSchemaRequestProps) {
-  const { presetTopicName } = props;
+  // On /topic/:topicName/request-schema the route param is the preset topic;
+  // the general /request/schema route has no param.
+  const { topicName: routeTopicName } = useParams();
+  const presetTopicName = props.presetTopicName ?? routeTopicName;
   const [searchParams] = useSearchParams();
   const presetSchemaEnvironment = searchParams.get("schemaEnv") || undefined;
   const presetSchemaType = (searchParams.get("schemaType") ??
     "AVRO") as SchemaRequest["schemaType"];
 
-  const [cancelDialogVisible, setCancelDialogVisible] = useState(false);
   const [isValidationError, setIsValidationError] = useState(false);
   // set when a "schemaEnv" param was given but no Kafka env has it as associated env
   const [noKafkaEnvForSchemaEnv, setNoKafkaEnvForSchemaEnv] = useState(false);
@@ -74,12 +76,17 @@ function TopicSchemaRequest(props: TopicSchemaRequestProps) {
   const form = useForm<TopicRequestFormSchema>({
     schema: topicRequestFormSchema,
     defaultValues: {
+      environment: undefined,
       topicname: presetTopicName,
       schemafull: props.schemafullValueForTest || undefined,
       schemaType: presetSchemaType,
+      // all form fields must be present in defaultValues (even as undefined),
+      // otherwise react-hook-form counts the form as dirty right after mount
+      remarks: "",
+      forceRegister: undefined,
     },
   });
-
+  const requestClose = useRequestFormClose(form);
   const {
     data: topicNames,
     isLoading: isLoadingTopicNames,
@@ -143,10 +150,11 @@ function TopicSchemaRequest(props: TopicSchemaRequestProps) {
     }
   }, [environments, presetSchemaEnvironment, matchedKafkaEnv]);
 
-  // The form expect the Kafka env id
+  // The form expects the Kafka env id. reset() (not setValue) so the preset
+  // env becomes part of the default values and does not mark the form dirty.
   useEffect(() => {
     if (matchedKafkaEnv !== undefined) {
-      form.setValue("environment", matchedKafkaEnv.id);
+      form.reset({ ...form.getValues(), environment: matchedKafkaEnv.id });
     }
   }, [matchedKafkaEnv, form]);
 
@@ -178,11 +186,6 @@ function TopicSchemaRequest(props: TopicSchemaRequestProps) {
 
   function onSubmitForm(userInput: TopicRequestFormSchema) {
     schemaRequestMutation.mutate(userInput);
-  }
-
-  function cancelRequest() {
-    form.reset();
-    navigate(-1);
   }
 
   return (
@@ -324,33 +327,13 @@ function TopicSchemaRequest(props: TopicSchemaRequestProps) {
               disabled={schemaRequestMutation.isLoading}
               type="button"
               kind={"secondary"}
-              onClick={
-                form.formState.isDirty
-                  ? () => setCancelDialogVisible(true)
-                  : () => cancelRequest()
-              }
+              onClick={requestClose}
             >
               Cancel
             </Button>
           </Box>
         </Form>
       </Spacing>
-      {cancelDialogVisible && (
-        <Dialog
-          title={"Cancel schema request?"}
-          primaryAction={{
-            text: "Cancel request",
-            onClick: () => cancelRequest(),
-          }}
-          secondaryAction={{
-            text: "Continue with request",
-            onClick: () => setCancelDialogVisible(false),
-          }}
-          type={"warning"}
-        >
-          Do you want to cancel this request? The data added will be lost.
-        </Dialog>
-      )}
     </>
   );
 }
