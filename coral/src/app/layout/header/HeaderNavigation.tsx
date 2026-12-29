@@ -9,7 +9,8 @@ import HeaderMenuLink from "src/app/layout/header/HeaderMenuLink";
 import { RequestsDropdown } from "src/app/layout/header/RequestsDropdown";
 import { ProfileDropdown } from "src/app/layout/header/ProfileDropdown";
 import { Routes } from "src/services/router-utils/types";
-import { useAuthContext } from "src/app/context-provider/AuthProvider";
+import { useAuthenticatedUser } from "src/app/context-provider/AuthProvider";
+import Can from "src/app/components/Can";
 
 const requestNewEntityPaths: { [key: string]: string } = {
   topic: Routes.TOPIC_REQUEST,
@@ -19,40 +20,43 @@ const requestNewEntityPaths: { [key: string]: string } = {
 };
 
 function HeaderNavigation() {
-  const { isSuperAdminUser } = useAuthContext();
+  const { isSuperAdminUser } = useAuthenticatedUser();
   const navigate = useNavigate();
 
   return (
     <Box display={"flex"} colGap={"l1"} alignItems="center">
-      {!isSuperAdminUser && (
-        <DropdownMenu
-          onAction={(key) => {
-            if (requestNewEntityPaths[key.toString()] !== undefined) {
-              navigate(requestNewEntityPaths[key.toString()]);
-            }
-          }}
-        >
-          <DropdownMenu.Trigger>
-            <Button.Dropdown aria-label="Request a new">
-              Request a new
-            </Button.Dropdown>
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Items>
-            <DropdownMenu.Item key="topic" icon={codeBlock}>
-              Topic
-            </DropdownMenu.Item>
-            <DropdownMenu.Item key="acl" icon={people}>
-              ACL
-            </DropdownMenu.Item>
-            <DropdownMenu.Item key="schema" icon={code}>
-              Schema
-            </DropdownMenu.Item>
-            <DropdownMenu.Item key="connector" icon={dataflow02}>
-              Kafka connector
-            </DropdownMenu.Item>
-          </DropdownMenu.Items>
-        </DropdownMenu>
-      )}
+      <Can permission="requestItems">
+        {/* superadmins don't create requests themselves */}
+        {!isSuperAdminUser && (
+          <DropdownMenu
+            onAction={(key) => {
+              if (requestNewEntityPaths[key.toString()] !== undefined) {
+                navigate(requestNewEntityPaths[key.toString()]);
+              }
+            }}
+          >
+            <DropdownMenu.Trigger>
+              <Button.Dropdown aria-label="Request a new">
+                Request a new
+              </Button.Dropdown>
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Items>
+              <DropdownMenu.Item key="topic" icon={codeBlock}>
+                Topic
+              </DropdownMenu.Item>
+              <DropdownMenu.Item key="acl" icon={people}>
+                ACL
+              </DropdownMenu.Item>
+              <DropdownMenu.Item key="schema" icon={code}>
+                Schema
+              </DropdownMenu.Item>
+              <DropdownMenu.Item key="connector" icon={dataflow02}>
+                Kafka connector
+              </DropdownMenu.Item>
+            </DropdownMenu.Items>
+          </DropdownMenu>
+        )}
+      </Can>
 
       <Box height={"l3"} paddingRight={"4"}>
         <Divider direction="vertical" size={1} />
@@ -65,6 +69,7 @@ function HeaderNavigation() {
           colGap={"l2"}
           alignItems={"baseline"}
         >
+          {/* superadmins don't see their own pending requests here */}
           {!isSuperAdminUser && (
             <li>
               <RequestsDropdown />

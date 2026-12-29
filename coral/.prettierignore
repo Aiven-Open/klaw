@@ -2,3 +2,4 @@ dist/
 index.html
 pnpm-lock.yaml
 types/api.d.ts
+src/domain/auth-user/permission-types.generated.ts

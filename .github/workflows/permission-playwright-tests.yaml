@@ -1,0 +1,132 @@
+# Mocked permission/route Playwright tests: `coral dev-without-api`
+# with a per-test mocked /api/getAuth. No Klaw backend, DB or Docker needed.
+#
+# Single always-green job so it can be a required status check: the cheap
+# codegen check runs on every PR, the heavier Playwright suite only when a
+# change can actually affect permission gating (detected below). Never use
+# `paths:` on the trigger for a required check — a skipped required check stays
+# "pending" forever and blocks the merge.
+name: Permission Playwright tests (mocked)
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  permission-check:
+    name: Permission checks (codegen + mocked Playwright if relevant)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout code (full history for the diff)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      # one Node version source: playwright/package.json engines
+      - name: Read Node and pnpm versions
+        id: versions
+        working-directory: ./playwright
+        shell: bash
+        run: |
+          echo "NODE_VERSION=$(jq -r '.engines.node' package.json)" >> "$GITHUB_OUTPUT"
+          echo "PNPM_VERSION=$(jq -r '.engines.pnpm' package.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Setup node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ steps.versions.outputs.NODE_VERSION }}
+
+      - name: Verify permission-types.generated.ts matches PermissionType.java
+        run: node coral/scripts/generate-permission-types.cjs --check
+
+      - name: Decide whether the mocked Playwright suite must run
+        id: detect
+        shell: bash
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            changed=$(git diff --name-only "origin/${BASE_REF}...HEAD")
+            diffcontent=$(git diff "origin/${BASE_REF}...HEAD" -- coral/ playwright/)
+          else
+            changed=$(git diff --name-only HEAD^...HEAD)
+            diffcontent=$(git diff HEAD^...HEAD -- coral/ playwright/)
+          fi
+          echo "Changed files:"; echo "$changed"
+          run=false
+
+          # 1) Path-based: files that define or feed the permission/routing model
+          if echo "$changed" | grep -qE '^(\.github/workflows/permission-playwright-tests\.yaml|openapi\.yaml|coral/types/api\.d\.ts|coral/vite\.config|playwright/|coral/src/app/(router\.tsx|layout/|pages/|features/|context-provider/|components/Can\.tsx)|coral/src/services/router-utils/|coral/src/domain/auth-user/|core/src/main/java/io/aiven/klaw/model/enums/(PermissionType|RolesType)\.java|core/src/main/java/io/aiven/klaw/model/response/AuthenticationInfo\.java|core/src/main/java/io/aiven/klaw/service/(UtilControllerService|DefaultDataService)\.java)'; then
+            echo "::notice::Path-based trigger hit"
+            run=true
+          fi
+
+          # 2) Content-based: the diff itself (not the working tree) touches
+          # permission gating — catches removals of usePermission/<Can> too
+          if echo "$diffcontent" | grep -qE '^[-+].*(permissions\.|usePermission|<Can[ >]|permission:)'; then
+            echo "::notice::Content-based trigger hit (permission usage in diff)"
+            run=true
+          fi
+
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
+      - name: Skip heavy suite when nothing permission-relevant changed
+        if: steps.detect.outputs.run != 'true'
+        run: echo "No permission-relevant changes detected — codegen check passed, skipping mocked Playwright suite."
+
+      - name: Setup pnpm
+        if: steps.detect.outputs.run == 'true'
+        uses: pnpm/action-setup@41ff72655975bd51cab0327fa583b6e92b6d3061 # v4.2.0
+        with:
+          version: ${{ steps.versions.outputs.PNPM_VERSION }}
+          run_install: false
+
+      - name: Get pnpm store directory
+        if: steps.detect.outputs.run == 'true'
+        id: pnpm-cache
+        shell: bash
+        run: |
+          echo "STORE_PATH=$(pnpm store path)" >> $GITHUB_OUTPUT
+
+      - name: Setup pnpm cache
+        if: steps.detect.outputs.run == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm-cache.outputs.STORE_PATH }}
+          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-store-
+
+      # The mocked tests start the coral dev server as their webServer,
+      # so coral's dependencies must be installed.
+      - name: Install coral dependencies
+        if: steps.detect.outputs.run == 'true'
+        working-directory: ./coral
+        run: pnpm install
+
+      - name: Install Playwright dependencies
+        if: steps.detect.outputs.run == 'true'
+        working-directory: ./playwright
+        run: pnpm install
+
+      - name: Install Playwright browsers
+        if: steps.detect.outputs.run == 'true'
+        working-directory: ./playwright
+        run: pnpm playwright install --with-deps chromium
+
+      - name: Run mocked permission/route tests
+        if: steps.detect.outputs.run == 'true'
+        working-directory: ./playwright
+        run: pnpm test-mocked-api
+
+      - name: Upload Playwright artifacts
+        if: ${{ steps.detect.outputs.run == 'true' && !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-mocked
+          path: ./playwright/playwright-report-mocked-api/
+          retention-days: 5

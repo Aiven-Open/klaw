@@ -8,7 +8,7 @@ import {
 } from "@testing-library/react";
 import {
   AuthProvider,
-  useAuthContext,
+  useAuthenticatedUser,
 } from "src/app/context-provider/AuthProvider";
 import { waitForElementToBeRemoved } from "@testing-library/react/pure";
 import { testAuthUser } from "src/domain/auth-user/auth-user-test-helper";
@@ -28,7 +28,7 @@ const AllProviders = ({ children }: { children: React.ReactNode }) => (
 );
 
 const ChildComponent = () => {
-  const authUser = useAuthContext();
+  const authUser = useAuthenticatedUser();
 
   return <div data-testid={"auth-provider-child"}>{authUser?.username}</div>;
 };
@@ -96,7 +96,7 @@ describe("AuthProvider.tsx", () => {
     });
   });
 
-  describe("useAuthContext hook", () => {
+  describe("useAuthenticatedUser hook", () => {
     afterEach(() => {
       jest.resetAllMocks();
       cleanup();
@@ -105,7 +105,7 @@ describe("AuthProvider.tsx", () => {
     it("returns the correct user data and identifies a SUPERADMIN user", async () => {
       getAuthMock.mockResolvedValue(mockAuthSuperAdminUser);
 
-      const { result } = renderHook(() => useAuthContext(), {
+      const { result } = renderHook(() => useAuthenticatedUser(), {
         wrapper: AllProviders,
       });
 
@@ -117,7 +117,7 @@ describe("AuthProvider.tsx", () => {
 
     it("returns the correct user data and identifies a non-SUPERADMIN user", async () => {
       getAuthMock.mockResolvedValue(mockAuthUser);
-      const { result } = renderHook(() => useAuthContext(), {
+      const { result } = renderHook(() => useAuthenticatedUser(), {
         wrapper: AllProviders,
       });
 
@@ -125,6 +125,21 @@ describe("AuthProvider.tsx", () => {
         expect(result.current.username).toEqual("Jon Snow");
         expect(result.current.isSuperAdminUser).toBe(false);
       });
+    });
+
+    it("keeps a stable object identity across re-renders when authUser is unchanged", async () => {
+      getAuthMock.mockResolvedValue(mockAuthUser);
+      const { result, rerender } = renderHook(() => useAuthenticatedUser(), {
+        wrapper: AllProviders,
+      });
+
+      await waitFor(() => {
+        expect(result.current.username).toEqual("Jon Snow");
+      });
+
+      const first = result.current;
+      rerender();
+      expect(result.current).toBe(first);
     });
   });
 });

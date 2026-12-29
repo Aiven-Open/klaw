@@ -3,7 +3,6 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Pagination } from "src/app/components/Pagination";
-import { useAuthContext } from "src/app/context-provider/AuthProvider";
 import { ClusterTypeFilter } from "src/app/features/components/filters/ClusterTypeFilter";
 import { SearchClusterParamFilter } from "src/app/features/components/filters/SearchClusterParamFilter";
 import {
@@ -38,7 +37,6 @@ const INITIAL_DELETE_MODAL_DATA: ClusterDeleteModalState["data"] = {
 
 function Clusters() {
   const toast = useToast();
-  const { permissions } = useAuthContext();
   const [searchParams, setSearchParams] = useSearchParams();
   const currentPage = searchParams.get("page")
     ? Number(searchParams.get("page"))
@@ -202,17 +200,8 @@ function Clusters() {
         table={
           <ClustersTable
             clusters={clusters?.entries || []}
-            handleShowConnectModal={
-              permissions.addDeleteEditClusters
-                ? handleShowConnectModal
-                : undefined
-            }
-            handleShowDeleteModal={
-              permissions.addDeleteEditClusters
-                ? handleShowDeleteModal
-                : undefined
-            }
-            showEdit={permissions.addDeleteEditClusters}
+            handleShowConnectModal={handleShowConnectModal}
+            handleShowDeleteModal={handleShowDeleteModal}
             ariaLabel={`Cluster overview, page ${clusters?.currentPage ?? 0} of ${
               clusters?.totalPages ?? 0
             }`}

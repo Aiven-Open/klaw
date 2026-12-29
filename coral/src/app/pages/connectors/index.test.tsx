@@ -1,10 +1,13 @@
+import {
+  createMockAuthUser,
+  mockAuthUser,
+} from "src/services/test-utils/mock-auth";
 import { cleanup, screen } from "@testing-library/react/pure";
 import { userEvent } from "@testing-library/user-event";
 import Connectors from "src/app/pages/connectors";
 import { mockIntersectionObserver } from "src/services/test-utils/mock-intersection-observer";
 import { customRender } from "src/services/test-utils/render-with-wrappers";
 import { tabNavigateTo } from "src/services/test-utils/tabbing";
-import { testAuthUser } from "src/domain/auth-user/auth-user-test-helper";
 
 // Mocking the BrowseConnectors component
 // so this test only confirms the correct component
@@ -20,10 +23,8 @@ jest.mock("react-router-dom", () => ({
   useNavigate: () => mockedNavigator,
 }));
 
-let mockAuthContext = { ...testAuthUser, isSuperAdminUser: false };
-jest.mock("src/app/context-provider/AuthProvider", () => ({
-  useAuthContext: () => mockAuthContext,
-}));
+mockAuthUser(createMockAuthUser({ isSuperAdminUser: false }));
+jest.mock("src/app/context-provider/AuthProvider");
 
 describe("Connectors", () => {
   beforeAll(() => {
@@ -32,7 +33,7 @@ describe("Connectors", () => {
 
   describe("renders default view with data for users", () => {
     beforeAll(() => {
-      mockAuthContext = { ...testAuthUser, isSuperAdminUser: false };
+      mockAuthUser(createMockAuthUser({ isSuperAdminUser: false }));
 
       customRender(<Connectors />, {
         memoryRouter: true,
@@ -93,7 +94,7 @@ describe("Connectors", () => {
 
   describe("does not render the button to request a new topic for superadmin", () => {
     beforeAll(() => {
-      mockAuthContext = { ...testAuthUser, isSuperAdminUser: true };
+      mockAuthUser(createMockAuthUser({ isSuperAdminUser: true }));
 
       customRender(<Connectors />, {
         memoryRouter: true,

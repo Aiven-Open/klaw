@@ -1,3 +1,4 @@
+import { mockAuthUser } from "src/services/test-utils/mock-auth";
 import { screen } from "@testing-library/react";
 import { Navigate, RouteObject } from "react-router-dom";
 import { Routes } from "src/services/router-utils/types";
@@ -12,7 +13,6 @@ import { customRender } from "src/services/test-utils/render-with-wrappers";
 import { ReactElement } from "react";
 
 const isFeatureFlagActiveMock = jest.fn();
-const mockAuthUser = jest.fn();
 const mockUseToast = jest.fn();
 
 jest.mock("@aivenio/aquarium", () => ({
@@ -20,12 +20,10 @@ jest.mock("@aivenio/aquarium", () => ({
   useToast: () => mockUseToast,
 }));
 
-jest.mock("src/app/context-provider/AuthProvider", () => ({
-  useAuthContext: () => mockAuthUser,
-}));
-jest.mock("src/app/context-provider/AuthProvider", () => ({
-  useAuthContext: () => mockAuthUser(),
-}));
+jest.mock("src/app/context-provider/AuthProvider");
+
+// default mock user for all renders; individual blocks override via mockAuthUser(...)
+mockAuthUser();
 jest.mock("src/services/feature-flags/utils", () => ({
   isFeatureFlagActive: () => isFeatureFlagActiveMock(),
 }));
@@ -107,7 +105,7 @@ describe("route-utils", () => {
       let routeObject: RouteObject;
 
       beforeAll(() => {
-        mockAuthUser.mockReturnValue({
+        mockAuthUser({
           permissions: { approveDeclineTopics: false },
         });
         routeObject = createPrivateRoute({
@@ -115,6 +113,7 @@ describe("route-utils", () => {
           element: TestElement,
           permission: "approveDeclineTopics",
           redirectUnauthorized: Routes.DASHBOARD,
+          redirectLabel: "Dashboard",
         });
       });
 
@@ -123,14 +122,20 @@ describe("route-utils", () => {
       });
 
       it("Does not render the element and redirects when permission is false", () => {
+        // the toast shows the real browser URL (window.location), which the
+        // memory router does not reflect — set it explicitly
+        window.history.pushState({}, "", privateRoute);
         customRender(routeObject.element as ReactElement, {
           queryClient: true,
           memoryRouter: true,
+          customRoutePath: privateRoute,
         });
 
         expect(screen.queryByTestId("test-element")).not.toBeInTheDocument();
+        expect(mockUseToast).toHaveBeenCalledTimes(1);
         expect(mockUseToast).toHaveBeenCalledWith({
-          message: `Not authorized`,
+          // window.location.href in jsdom = http://localhost + pushState path
+          message: `Not authorized to visit http://localhost${privateRoute} — redirected to Dashboard`,
           position: "bottom-left",
           variant: "danger",
         });
@@ -141,7 +146,7 @@ describe("route-utils", () => {
       let routeObject: RouteObject;
 
       beforeAll(() => {
-        mockAuthUser.mockReturnValue({
+        mockAuthUser({
           permissions: { approveDeclineTopics: true },
         });
         routeObject = createPrivateRoute({
@@ -149,6 +154,7 @@ describe("route-utils", () => {
           element: TestElement,
           permission: "approveDeclineTopics",
           redirectUnauthorized: Routes.DASHBOARD,
+          redirectLabel: "Dashboard",
         });
       });
 

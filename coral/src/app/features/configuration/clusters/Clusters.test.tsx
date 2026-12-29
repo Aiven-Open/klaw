@@ -1,3 +1,8 @@
+import {
+  createMockAuthUser,
+  mockAuthUser,
+  type MockAuthUser,
+} from "src/services/test-utils/mock-auth";
 import { customRender } from "src/services/test-utils/render-with-wrappers";
 import Clusters from "src/app/features/configuration/clusters/Clusters";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
@@ -11,17 +16,10 @@ import { KlawApiError } from "src/services/api";
 import { mockIntersectionObserver } from "src/services/test-utils/mock-intersection-observer";
 import { userEvent } from "@testing-library/user-event";
 import { clusterTypeToString } from "src/services/formatter/cluster-type-formatter";
-import {
-  UseAuthContext,
-  useAuthContext,
-} from "src/app/context-provider/AuthProvider";
 
-import { testAuthUser } from "src/domain/auth-user/auth-user-test-helper";
-
-const INITIAL_AUTH_USER_CONTEXT_DATA: UseAuthContext = {
-  ...testAuthUser,
+const mockedUser: MockAuthUser = createMockAuthUser({
   isSuperAdminUser: false,
-};
+});
 
 jest.mock("src/domain/cluster/cluster-api.ts");
 const mockGetClustersPaginated = getClustersPaginated as jest.MockedFunction<
@@ -29,9 +27,9 @@ const mockGetClustersPaginated = getClustersPaginated as jest.MockedFunction<
 >;
 
 jest.mock("src/app/context-provider/AuthProvider");
-const mockUseAuthContext = useAuthContext as jest.MockedFunction<
-  typeof useAuthContext
->;
+
+// default mock user for all renders; individual blocks override via mockAuthUser(...)
+mockAuthUser();
 
 const mockedUseToast = jest.fn();
 
@@ -85,8 +83,7 @@ describe("Clusters.tsx", () => {
         totalPages: 1,
         entries: [],
       });
-      mockUseAuthContext.mockReturnValue(INITIAL_AUTH_USER_CONTEXT_DATA);
-
+      mockAuthUser(mockedUser);
       customRender(<Clusters />, { queryClient: true, memoryRouter: true });
     });
 
@@ -108,8 +105,7 @@ describe("Clusters.tsx", () => {
         totalPages: 1,
         entries: [],
       });
-      mockUseAuthContext.mockReturnValue(INITIAL_AUTH_USER_CONTEXT_DATA);
-
+      mockAuthUser(mockedUser);
       customRender(<Clusters />, { queryClient: true, memoryRouter: true });
       await waitForElementToBeRemoved(screen.getByTestId("skeleton-table"));
     });
@@ -139,8 +135,7 @@ describe("Clusters.tsx", () => {
     beforeAll(async () => {
       jest.spyOn(console, "error").mockImplementation((error) => error);
       mockGetClustersPaginated.mockRejectedValue(testError);
-      mockUseAuthContext.mockReturnValue(INITIAL_AUTH_USER_CONTEXT_DATA);
-
+      mockAuthUser(mockedUser);
       customRender(<Clusters />, { queryClient: true, memoryRouter: true });
 
       await waitForElementToBeRemoved(screen.getByTestId("skeleton-table"));
@@ -172,8 +167,7 @@ describe("Clusters.tsx", () => {
         totalPages: 1,
         entries: testCluster,
       });
-      mockUseAuthContext.mockReturnValue(INITIAL_AUTH_USER_CONTEXT_DATA);
-
+      mockAuthUser(mockedUser);
       customRender(<Clusters />, { queryClient: true, memoryRouter: true });
 
       await waitForElementToBeRemoved(screen.getByTestId("skeleton-table"));
@@ -242,8 +236,7 @@ describe("Clusters.tsx", () => {
         totalPages: 3,
         entries: testCluster,
       });
-      mockUseAuthContext.mockReturnValue(INITIAL_AUTH_USER_CONTEXT_DATA);
-
+      mockAuthUser(mockedUser);
       customRender(<Clusters />, { queryClient: true, memoryRouter: true });
 
       await waitForElementToBeRemoved(screen.getByTestId("skeleton-table"));
@@ -278,8 +271,7 @@ describe("Clusters.tsx", () => {
         totalPages: 5,
         entries: testCluster,
       });
-      mockUseAuthContext.mockReturnValue(INITIAL_AUTH_USER_CONTEXT_DATA);
-
+      mockAuthUser(mockedUser);
       customRender(<Clusters />, { queryClient: true, memoryRouter: true });
 
       await waitForElementToBeRemoved(screen.getByTestId("skeleton-table"));
@@ -321,8 +313,7 @@ describe("Clusters.tsx", () => {
         totalPages: 5,
         entries: testCluster,
       });
-      mockUseAuthContext.mockReturnValue(INITIAL_AUTH_USER_CONTEXT_DATA);
-
+      mockAuthUser(mockedUser);
       customRender(<Clusters />, { queryClient: true, memoryRouter: true });
 
       await waitForElementToBeRemoved(screen.getByTestId("skeleton-table"));
@@ -361,8 +352,7 @@ describe("Clusters.tsx", () => {
         totalPages: 5,
         entries: testCluster,
       });
-      mockUseAuthContext.mockReturnValue(INITIAL_AUTH_USER_CONTEXT_DATA);
-
+      mockAuthUser(mockedUser);
       customRender(<Clusters />, { queryClient: true, memoryRouter: true });
 
       await waitForElementToBeRemoved(screen.getByTestId("skeleton-table"));
@@ -403,8 +393,7 @@ describe("Clusters.tsx", () => {
         totalPages: 1,
         entries: [testCluster[0]],
       });
-      mockUseAuthContext.mockReturnValue(INITIAL_AUTH_USER_CONTEXT_DATA);
-
+      mockAuthUser(mockedUser);
       customRender(<Clusters />, {
         queryClient: true,
         memoryRouter: true,
@@ -445,14 +434,13 @@ describe("Clusters.tsx", () => {
         entries: [testCluster[0]],
       });
 
-      mockUseAuthContext.mockReturnValue({
-        ...INITIAL_AUTH_USER_CONTEXT_DATA,
+      mockAuthUser({
+        ...mockedUser,
         permissions: {
-          ...INITIAL_AUTH_USER_CONTEXT_DATA.permissions,
+          ...mockedUser.permissions,
           addDeleteEditClusters: true,
         },
       });
-
       customRender(<Clusters />, {
         queryClient: true,
         memoryRouter: true,
@@ -511,14 +499,13 @@ describe("Clusters.tsx", () => {
         entries: [testCluster[0]],
       });
 
-      mockUseAuthContext.mockReturnValue({
-        ...INITIAL_AUTH_USER_CONTEXT_DATA,
+      mockAuthUser({
+        ...mockedUser,
         permissions: {
-          ...INITIAL_AUTH_USER_CONTEXT_DATA.permissions,
+          ...mockedUser.permissions,
           addDeleteEditClusters: false,
         },
       });
-
       customRender(<Clusters />, {
         queryClient: true,
         memoryRouter: true,
