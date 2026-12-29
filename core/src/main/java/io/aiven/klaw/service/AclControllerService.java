@@ -891,6 +891,18 @@ public class AclControllerService {
       return ApiResponse.NOT_AUTHORIZED;
     }
 
+    // team ownership: approver must belong to the owning team.
+    // For DELETE requests the row is copied from the existing ACL, so its teamId describes
+    // the ACL, requestingteam is the team that raised the request and must approve it.
+    // For all other operations teamId is the owning team.
+    Integer owningTeamId =
+        RequestOperationType.DELETE.value.equals(aclReq.getRequestOperationType())
+            ? aclReq.getRequestingteam()
+            : aclReq.getTeamId();
+    if (!Objects.equals(owningTeamId, commonUtilsService.getTeamId(userDetails))) {
+      return ApiResponse.NOT_AUTHORIZED;
+    }
+
     return ApiResponse.SUCCESS;
   }
 
@@ -1085,6 +1097,18 @@ public class AclControllerService {
 
     // tenant filtering
     if (!commonUtilsService.getEnvsFromUserId(userDetails).contains(aclReq.getEnvironment())) {
+      return ApiResponse.NOT_AUTHORIZED;
+    }
+
+    // team ownership: decliner must belong to the owning team.
+    // For DELETE requests the row is copied from the existing ACL, so its teamId describes
+    // the ACL, requestingteam is the team that raised the request and must approve it.
+    // For all other operations teamId is the owning team.
+    Integer owningTeamId =
+        RequestOperationType.DELETE.value.equals(aclReq.getRequestOperationType())
+            ? aclReq.getRequestingteam()
+            : aclReq.getTeamId();
+    if (!Objects.equals(owningTeamId, commonUtilsService.getTeamId(userDetails))) {
       return ApiResponse.NOT_AUTHORIZED;
     }
 

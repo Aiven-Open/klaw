@@ -22,6 +22,7 @@ import io.aiven.klaw.dao.Team;
 import io.aiven.klaw.dao.UserInfo;
 import io.aiven.klaw.error.KlawBadRequestException;
 import io.aiven.klaw.error.KlawException;
+import io.aiven.klaw.error.KlawRestException;
 import io.aiven.klaw.helpers.db.rdbms.HandleDbRequestsJdbc;
 import io.aiven.klaw.model.ApiResponse;
 import io.aiven.klaw.model.KwTenantConfigModel;
@@ -1104,6 +1105,39 @@ public class KafkaConnectControllerServiceTest {
         + "    \"tasks.max\": \"1\",\n"
         + "    \"connector.class\": \"io.confluent.connect.storage.tools.SchemaSourceConnector\"\n"
         + "}";
+  }
+
+  @Test
+  @Order(300)
+  public void approveConnectorClaimFromOtherTeamDenied() throws KlawException, KlawRestException {
+    KafkaConnectorRequest connectorRequest = new KafkaConnectorRequest();
+    connectorRequest.setConnectorName(CONNECTOR_NAME);
+    connectorRequest.setEnvironment("1");
+    connectorRequest.setConnectorConfig("{}");
+    connectorRequest.setRequestOperationType(RequestOperationType.CLAIM.value);
+    connectorRequest.setRequestor("kwuserb");
+    connectorRequest.setRequestStatus(RequestStatus.CREATED.value);
+    connectorRequest.setTeamId(101);
+    connectorRequest.setTenantId(TENANT_ID);
+
+    stubUserInfo();
+    when(commonUtilsService.getTenantId(anyString())).thenReturn(TENANT_ID);
+    when(commonUtilsService.isNotAuthorizedUser(userDetails, PermissionType.APPROVE_CONNECTORS))
+        .thenReturn(false);
+    when(handleDbRequests.getConnectorRequestsForConnector(anyInt(), anyInt()))
+        .thenReturn(connectorRequest);
+    when(commonUtilsService.getEnvsFromUserId(anyString()))
+        .thenReturn(new HashSet<>(Collections.singletonList("1")));
+    when(handleDbRequests.getConnectorsFromName(anyString(), anyInt()))
+        .thenReturn(List.of(new KwKafkaConnector()));
+    when(handleDbRequests.addToSyncConnectors(any())).thenReturn(ApiResultStatus.SUCCESS.value);
+    when(handleDbRequests.updateConnectorRequestStatus(any(), anyString()))
+        .thenReturn(ApiResultStatus.SUCCESS.value);
+    when(commonUtilsService.getTeamId(anyString())).thenReturn(999);
+
+    ApiResponse apiResp = kafkaConnectControllerService.approveConnectorRequests("1001");
+    assertThat(apiResp.isSuccess()).isFalse();
+    verify(handleDbRequests, times(0)).addToSyncConnectors(any());
   }
 
   private void stubUserInfo() {

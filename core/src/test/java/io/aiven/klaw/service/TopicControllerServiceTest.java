@@ -648,6 +648,7 @@ public class TopicControllerServiceTest {
     ApiResponse apiResponse = ApiResponse.SUCCESS;
 
     stubUserInfo();
+    when(commonUtilsService.getTeamId(anyString())).thenReturn(101);
     when(commonUtilsService.isNotAuthorizedUser(userDetails, PermissionType.APPROVE_TOPICS))
         .thenReturn(false);
     when(handleDbRequests.getTopicRequestsForTopic(anyInt(), anyInt())).thenReturn(topicRequest);
@@ -678,9 +679,11 @@ public class TopicControllerServiceTest {
     int topicId = 1001;
     TopicRequest topicRequest = getTopicRequest(topicName);
     topicRequest.setRequestOperationType(RequestOperationType.CLAIM.value);
+    topicRequest.setApprovingTeamId("101");
     ApiResponse apiResponse = ApiResponse.SUCCESS;
 
     stubUserInfo();
+    when(commonUtilsService.getTeamId(anyString())).thenReturn(101);
     when(handleDbRequests.getTopicRequestsForTopic(anyInt(), anyInt())).thenReturn(topicRequest);
     when(handleDbRequests.updateTopicRequest(any(), anyString()))
         .thenReturn(
@@ -721,6 +724,7 @@ public class TopicControllerServiceTest {
     ApiResponse apiResponse = ApiResponse.SUCCESS;
 
     stubUserInfo();
+    when(commonUtilsService.getTeamId(anyString())).thenReturn(101);
     when(handleDbRequests.getTopicRequestsForTopic(anyInt(), anyInt())).thenReturn(topicRequest);
     when(handleDbRequests.updateTopicRequest(any(), anyString()))
         .thenReturn(
@@ -757,6 +761,7 @@ public class TopicControllerServiceTest {
     ApiResponse apiResponse = ApiResponse.FAILURE;
 
     stubUserInfo();
+    when(commonUtilsService.getTeamId(anyString())).thenReturn(101);
     when(handleDbRequests.getTopicRequestsForTopic(anyInt(), anyInt())).thenReturn(topicRequest);
     when(handleDbRequests.updateTopicRequest(any(), anyString()))
         .thenReturn(
@@ -1057,6 +1062,7 @@ public class TopicControllerServiceTest {
     TopicRequest topicRequest = getTopicRequest(topicName);
 
     stubUserInfo();
+    when(commonUtilsService.getTeamId(anyString())).thenReturn(101);
     when(handleDbRequests.getTopicRequestsForTopic(anyInt(), anyInt())).thenReturn(topicRequest);
     when(commonUtilsService.isNotAuthorizedUser(userDetails, PermissionType.APPROVE_TOPICS))
         .thenReturn(false);
@@ -1415,9 +1421,11 @@ public class TopicControllerServiceTest {
     int topicId = 1001;
     TopicRequest topicRequest = getTopicRequest(topicName);
     topicRequest.setRequestOperationType(RequestOperationType.CLAIM.value);
+    topicRequest.setApprovingTeamId("101");
     ApiResponse apiResponse = ApiResponse.SUCCESS;
 
     stubUserInfo();
+    when(commonUtilsService.getTeamId(anyString())).thenReturn(101);
     when(handleDbRequests.getTopicRequestsForTopic(anyInt(), anyInt())).thenReturn(topicRequest);
     when(handleDbRequests.updateTopicRequest(any(), anyString()))
         .thenReturn(
@@ -1461,9 +1469,11 @@ public class TopicControllerServiceTest {
     int topicId = 1001;
     TopicRequest topicRequest = getTopicRequest(topicName);
     topicRequest.setRequestOperationType(RequestOperationType.CLAIM.value);
+    topicRequest.setApprovingTeamId("101");
     ApiResponse apiResponse = ApiResponse.SUCCESS;
 
     stubUserInfo();
+    when(commonUtilsService.getTeamId(anyString())).thenReturn(101);
     when(handleDbRequests.getTopicRequestsForTopic(anyInt(), anyInt())).thenReturn(topicRequest);
     when(handleDbRequests.updateTopicRequest(any(), anyString()))
         .thenReturn(
@@ -1874,6 +1884,49 @@ public class TopicControllerServiceTest {
     topicRequest.setTopicpartitions(2);
     topicRequest.setRequestOperationType(RequestOperationType.CREATE);
     return topicRequest;
+  }
+
+  @Test
+  @Order(300)
+  public void approveTopicRequestsFromOtherTeamDenied() throws KlawException {
+    String topicName = TOPIC_1;
+    int topicId = 1001;
+    TopicRequest topicRequest = getTopicRequest(topicName);
+    ApiResponse apiResponse = ApiResponse.SUCCESS;
+
+    stubUserInfo();
+    when(commonUtilsService.isNotAuthorizedUser(userDetails, PermissionType.APPROVE_TOPICS))
+        .thenReturn(false);
+    when(handleDbRequests.getTopicRequestsForTopic(anyInt(), anyInt())).thenReturn(topicRequest);
+    when(handleDbRequests.updateTopicRequest(any(), anyString()))
+        .thenReturn(
+            CRUDResponse.<Topic>builder().resultStatus(ApiResultStatus.SUCCESS.value).build());
+    when(clusterApiService.approveTopicRequests(
+            anyString(),
+            anyString(),
+            anyInt(),
+            anyString(),
+            anyString(),
+            any(),
+            anyInt(),
+            anyBoolean()))
+        .thenReturn(new ResponseEntity<>(apiResponse, HttpStatus.OK));
+    when(commonUtilsService.getEnvsFromUserId(anyString()))
+        .thenReturn(new HashSet<>(Collections.singletonList("1")));
+    when(commonUtilsService.getTeamId(anyString())).thenReturn(999);
+
+    ApiResponse apiResponse1 = topicControllerService.approveTopicRequests(topicId + "");
+    assertThat(apiResponse1.isSuccess()).isFalse();
+    verify(clusterApiService, times(0))
+        .approveTopicRequests(
+            anyString(),
+            anyString(),
+            anyInt(),
+            anyString(),
+            anyString(),
+            any(),
+            anyInt(),
+            anyBoolean());
   }
 
   private TopicRequest getTopicRequest(String name) {

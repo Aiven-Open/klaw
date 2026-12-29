@@ -250,6 +250,11 @@ public class SchemaRegistryControllerService {
       return ApiResponse.NOT_AUTHORIZED;
     }
 
+    // team ownership: approver must belong to the team that owns the request
+    if (!Objects.equals(schemaRequest.getTeamId(), commonUtilsService.getTeamId(userDetails))) {
+      return ApiResponse.NOT_AUTHORIZED;
+    }
+
     ResponseEntity<ApiResponse> response =
         clusterApiService.postSchema(
             schemaRequest, schemaRequest.getEnvironment(), schemaRequest.getTopicname(), tenantId);
@@ -427,6 +432,11 @@ public class SchemaRegistryControllerService {
     final Set<String> allowedEnvIdSet = commonUtilsService.getEnvsFromUserId(getUserName());
 
     if (!allowedEnvIdSet.contains(schemaRequest.getEnvironment())) {
+      return ApiResponse.NOT_AUTHORIZED;
+    }
+
+    // team ownership: decliner must belong to the team that owns the request
+    if (!Objects.equals(schemaRequest.getTeamId(), commonUtilsService.getTeamId(userDetails))) {
       return ApiResponse.NOT_AUTHORIZED;
     }
 

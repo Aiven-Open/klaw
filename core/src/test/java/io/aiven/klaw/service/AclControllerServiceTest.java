@@ -516,6 +516,7 @@ public class AclControllerServiceTest {
     AclRequests aclReq = getAclRequestDao();
 
     stubUserInfo();
+    when(commonUtilsService.getTeamId(anyString())).thenReturn(1001);
     when(handleDbRequests.getAclRequest(anyInt(), anyInt())).thenReturn(aclReq);
 
     ApiResponse apiResponse = ApiResponse.SUCCESS;
@@ -542,6 +543,7 @@ public class AclControllerServiceTest {
     AclRequests aclReq = getAclRequestDao();
 
     stubUserInfo();
+    when(commonUtilsService.getTeamId(anyString())).thenReturn(1001);
     when(handleDbRequests.getAclRequest(anyInt(), anyInt())).thenReturn(aclReq);
 
     Map<String, String> dataObj = new HashMap<>();
@@ -584,6 +586,7 @@ public class AclControllerServiceTest {
     aclReq.setAcl_ssl("CN=user1<ACL>CN=user2");
 
     stubUserInfo();
+    when(commonUtilsService.getTeamId(anyString())).thenReturn(1001);
     when(handleDbRequests.getAclRequest(anyInt(), anyInt())).thenReturn(aclReq);
 
     Map<String, String> data1 = new HashMap<>();
@@ -646,6 +649,8 @@ public class AclControllerServiceTest {
 
     stubUserInfo();
     mockKafkaFlavorAiven();
+    // DELETE acl requests are owned by the requesting team (requestingteam = 1)
+    when(commonUtilsService.getTeamId(anyString())).thenReturn(1);
     when(handleDbRequests.getAclRequest(anyInt(), anyInt())).thenReturn(aclReq);
     Env env = new Env();
     env.setId("1");
@@ -709,6 +714,7 @@ public class AclControllerServiceTest {
     String req_no = "1001";
     AclRequests aclReq = getAclRequestDao();
     stubUserInfo();
+    when(commonUtilsService.getTeamId(anyString())).thenReturn(1001);
     when(commonUtilsService.getEnvsFromUserId(anyString()))
         .thenReturn(new HashSet<>(Collections.singletonList("1")));
     when(handleDbRequests.getAclRequest(anyInt(), anyInt())).thenReturn(aclReq);
@@ -734,6 +740,7 @@ public class AclControllerServiceTest {
     AclRequests aclReq = getAclRequestDao();
 
     stubUserInfo();
+    when(commonUtilsService.getTeamId(anyString())).thenReturn(1001);
     when(handleDbRequests.getAclRequest(anyInt(), anyInt())).thenReturn(aclReq);
     when(commonUtilsService.getEnvsFromUserId(anyString()))
         .thenReturn(new HashSet<>(Collections.singletonList("1")));
@@ -780,6 +787,7 @@ public class AclControllerServiceTest {
     AclRequests aclReq = getAclRequestDao();
 
     stubUserInfo();
+    when(commonUtilsService.getTeamId(anyString())).thenReturn(1001);
     when(handleDbRequests.getAclRequest(anyInt(), anyInt())).thenReturn(aclReq);
     when(commonUtilsService.getEnvsFromUserId(anyString()))
         .thenReturn(new HashSet<>(Collections.singletonList("1")));
@@ -799,6 +807,7 @@ public class AclControllerServiceTest {
     AclRequests aclReq = getAclRequestDao();
 
     stubUserInfo();
+    when(commonUtilsService.getTeamId(anyString())).thenReturn(1001);
     when(handleDbRequests.getAclRequest(anyInt(), anyInt())).thenReturn(aclReq);
     when(commonUtilsService.getEnvsFromUserId(anyString()))
         .thenReturn(new HashSet<>(Collections.singletonList("1")));
@@ -1780,6 +1789,34 @@ public class AclControllerServiceTest {
     aclReq.setAclPatternType(AclPatternType.LITERAL.value);
     aclReq.setConsumergroup("testconsumergroup");
     return aclReq;
+  }
+
+  @Test
+  @Order(300)
+  public void approveAclRequestsFromOtherTeamDenied()
+      throws KlawException, KlawBadRequestException {
+    AclRequests aclReq = getAclRequestDao();
+
+    stubUserInfo();
+    when(handleDbRequests.getAclRequest(anyInt(), anyInt())).thenReturn(aclReq);
+    when(clusterApiService.approveAclRequests(any(), anyInt()))
+        .thenReturn(new ResponseEntity<>(ApiResponse.SUCCESS, HttpStatus.OK));
+    when(handleDbRequests.updateAclRequest(any(), any(), anyMap(), anyBoolean()))
+        .thenReturn(ApiResultStatus.SUCCESS.value);
+    when(commonUtilsService.getEnvsFromUserId(anyString()))
+        .thenReturn(new HashSet<>(Collections.singletonList("1")));
+    when(commonUtilsService.isNotAuthorizedUser(userDetails, PermissionType.APPROVE_SUBSCRIPTIONS))
+        .thenReturn(false);
+    Topic t1 = new Topic();
+    t1.setTopicname("testtopic");
+    t1.setEnvironment("1");
+    when(manageDatabase.getTopicsForTenant(anyInt())).thenReturn(List.of(t1));
+    // approver belongs to a DIFFERENT team (999) than the request owner (1001)
+    when(commonUtilsService.getTeamId(anyString())).thenReturn(999);
+
+    ApiResponse apiResp = aclControllerService.approveAclRequests("112");
+    assertThat(apiResp.isSuccess()).isFalse();
+    verify(clusterApiService, times(0)).approveAclRequests(any(), anyInt());
   }
 
   private AclRequests getAclRequestDao() {

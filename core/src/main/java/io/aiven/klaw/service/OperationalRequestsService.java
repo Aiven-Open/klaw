@@ -406,6 +406,13 @@ public class OperationalRequestsService {
     HandleDbRequests dbHandle = manageDatabase.getHandleDbRequests();
     OperationalRequest operationalRequest =
         dbHandle.getOperationalRequest(Integer.parseInt(reqId), tenantId);
+
+    // team ownership: approver must belong to the requesting team
+    if (!Objects.equals(
+        operationalRequest.getRequestingTeamId(), commonUtilsService.getTeamId(userName))) {
+      return ApiResponse.NOT_AUTHORIZED;
+    }
+
     ResetConsumerGroupOffsetsRequest resetConsumerGroupOffsetsRequest =
         ResetConsumerGroupOffsetsRequest.builder()
             .consumerGroup(operationalRequest.getConsumerGroup())
@@ -558,6 +565,12 @@ public class OperationalRequestsService {
     // tenant filtering
     final Set<String> allowedEnvIdSet = commonUtilsService.getEnvsFromUserId(userName);
     if (!allowedEnvIdSet.contains(operationalRequest.getEnvironment())) {
+      return ApiResponse.NOT_AUTHORIZED;
+    }
+
+    // team ownership: decliner must belong to the requesting team
+    if (!Objects.equals(
+        operationalRequest.getRequestingTeamId(), commonUtilsService.getTeamId(userName))) {
       return ApiResponse.NOT_AUTHORIZED;
     }
 
