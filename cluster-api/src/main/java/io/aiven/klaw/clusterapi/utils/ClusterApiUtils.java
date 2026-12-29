@@ -37,6 +37,8 @@ public class ClusterApiUtils {
   public static final String HTTP_PREFIX = "http://";
   public static final String SHA_256 = "SHA_256";
   public static final String SHA_512 = "SHA_512";
+  static final String DEFAULT_SSL_ENABLED_PROTOCOLS = "TLSv1.3,TLSv1.2";
+  static final String DEFAULT_SSL_ENDPOINT_IDENTIFICATION_ALGORITHM = "https";
   public static final String KAFKA_CONNECT_CREDENTIALS_PROPERTY_SFX =
       ".klaw.kafkaconnect.credentials";
 
@@ -508,8 +510,23 @@ public class ClusterApiUtils {
             env.getProperty(clusterIdentification.toLowerCase() + ".kafkassl.truststore.pwd"));
       }
 
-      props.put("ssl.enabled.protocols", "TLSv1.2,TLSv1.1");
-      props.put("ssl.endpoint.identification.algorithm", "");
+      String enabledProtocols =
+          env.getProperty(clusterIdentification.toLowerCase() + ".kafkassl.enabled.protocols");
+      props.put(
+          SslConfigs.SSL_ENABLED_PROTOCOLS_CONFIG,
+          Strings.isNullOrEmpty(enabledProtocols)
+              ? DEFAULT_SSL_ENABLED_PROTOCOLS
+              : enabledProtocols);
+
+      // An explicitly empty value is allowed, to disable broker hostname verification.
+      String endpointIdentificationAlgorithm =
+          env.getProperty(
+              clusterIdentification.toLowerCase() + ".kafkassl.endpoint.identification.algorithm");
+      props.put(
+          SslConfigs.SSL_ENDPOINT_IDENTIFICATION_ALGORITHM_CONFIG,
+          endpointIdentificationAlgorithm == null
+              ? DEFAULT_SSL_ENDPOINT_IDENTIFICATION_ALGORITHM
+              : endpointIdentificationAlgorithm);
     } catch (Exception exception) {
       log.error("Error : Cannot set SSL Config properties.", exception);
     }

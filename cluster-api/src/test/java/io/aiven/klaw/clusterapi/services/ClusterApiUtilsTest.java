@@ -1,6 +1,8 @@
 package io.aiven.klaw.clusterapi.services;
 
 import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 import io.aiven.klaw.clusterapi.config.SslContextConfig;
@@ -305,7 +307,20 @@ public class ClusterApiUtilsTest {
     assertThat(props.getProperty("ssl.truststore.type")).isEqualTo("PKCS12");
     assertThat(props.getProperty("ssl.truststore.location")).isEqualTo("truststoreLoc");
     assertThat(props.getProperty("ssl.truststore.password")).isEqualTo("truststorePwd");
-    assertThat(props.getProperty("ssl.enabled.protocols")).isEqualTo("TLSv1.2,TLSv1.1");
+    assertThat(props.getProperty("ssl.enabled.protocols")).isEqualTo("TLSv1.3,TLSv1.2");
+    assertThat(props.getProperty("ssl.endpoint.identification.algorithm")).isEqualTo("https");
+  }
+
+  @Test
+  public void testGetSslConfigProtocolAndHostnameVerificationOverrides() {
+    String clusterId = "CLID9";
+    lenient().when(env.getProperty(anyString())).thenReturn(null);
+    when(env.getProperty(clusterId.toLowerCase() + ".kafkassl.enabled.protocols"))
+        .thenReturn("TLSv1.3");
+    when(env.getProperty(clusterId.toLowerCase() + ".kafkassl.endpoint.identification.algorithm"))
+        .thenReturn("");
+    var props = clusterApiUtils.getSslConfig(clusterId);
+    assertThat(props.getProperty("ssl.enabled.protocols")).isEqualTo("TLSv1.3");
     assertThat(props.getProperty("ssl.endpoint.identification.algorithm")).isEqualTo("");
   }
 
