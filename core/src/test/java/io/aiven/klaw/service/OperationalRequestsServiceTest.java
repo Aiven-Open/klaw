@@ -8,6 +8,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import io.aiven.klaw.UtilMethods;
@@ -30,6 +32,7 @@ import io.aiven.klaw.model.requests.ConsumerOffsetResetRequestModel;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -201,6 +204,7 @@ public class OperationalRequestsServiceTest {
         .thenReturn(false);
     when(commonUtilsService.getTenantId(anyString())).thenReturn(101);
     when(mailService.getCurrentUserName()).thenReturn("testuser");
+    when(commonUtilsService.getTeamId(anyString())).thenReturn(1001);
     when(handleDbRequests.getOperationalRequest(anyInt(), anyInt())).thenReturn(getReqs().get(0));
     when(clusterApiService.resetConsumerOffsets(any(), anyString(), anyInt()))
         .thenReturn(apiResponse);
@@ -225,6 +229,110 @@ public class OperationalRequestsServiceTest {
 
     ApiResponse apiResponse1 = operationalRequestsService.approveOperationalRequests("1001");
     assertThat(apiResponse1.isSuccess()).isFalse();
+  }
+
+  @Test
+  @Order(300)
+  public void approveOperationalRequestsFromOtherTeamDenied() throws KlawException {
+    ApiResponse apiResponse =
+        ApiResponse.builder().success(true).data(UtilMethods.getOffsetsTimingMapMap()).build();
+    when(commonUtilsService.isNotAuthorizedUser(
+            userDetails, PermissionType.APPROVE_OPERATIONAL_CHANGES))
+        .thenReturn(false);
+    when(commonUtilsService.getTenantId(anyString())).thenReturn(101);
+    when(mailService.getCurrentUserName()).thenReturn("testuser");
+    when(handleDbRequests.getOperationalRequest(anyInt(), anyInt()))
+        .thenReturn(getReqs().get(0)); // requestingTeamId = 1001
+    when(clusterApiService.resetConsumerOffsets(any(), anyString(), anyInt()))
+        .thenReturn(apiResponse);
+    when(commonUtilsService.getTeamId(anyString())).thenReturn(999);
+
+    ApiResponse apiResponse1 = operationalRequestsService.approveOperationalRequests("1001");
+    assertThat(apiResponse1.isSuccess()).isFalse();
+    verify(clusterApiService, times(0)).resetConsumerOffsets(any(), anyString(), anyInt());
+  }
+
+  @Test
+  @Order(301)
+  public void declineOperationalRequestFromOtherTeamDenied() throws KlawException {
+    when(commonUtilsService.isNotAuthorizedUser(
+            userDetails, PermissionType.APPROVE_OPERATIONAL_CHANGES))
+        .thenReturn(false);
+    when(commonUtilsService.getTenantId(anyString())).thenReturn(101);
+    when(mailService.getCurrentUserName()).thenReturn("testuser");
+    when(handleDbRequests.getOperationalRequestsForId(anyInt(), anyInt()))
+        .thenReturn(getReqs().get(0)); // requestingTeamId = 1001
+    when(commonUtilsService.getEnvsFromUserId(anyString()))
+        .thenReturn(new HashSet<>(Collections.singletonList("1")));
+    when(commonUtilsService.getTeamId(anyString())).thenReturn(999);
+
+    ApiResponse apiResponse1 = operationalRequestsService.declineOperationalRequest("1001", "r");
+    assertThat(apiResponse1.isSuccess()).isFalse();
+    verify(handleDbRequests, times(0)).updateOperationalChangeRequest(any(), anyString(), any());
+  }
+
+  @Test
+  @Order(302)
+  public void approveOperationalRequestsOwnRequestDenied() throws KlawException {
+    // approver is the requestor of the request
+    OperationalRequest operationalRequest = getReqs().get(0);
+    operationalRequest.setRequestor("testuser");
+
+    when(commonUtilsService.isNotAuthorizedUser(
+            userDetails, PermissionType.APPROVE_OPERATIONAL_CHANGES))
+        .thenReturn(false);
+    when(commonUtilsService.getTenantId(anyString())).thenReturn(101);
+    when(mailService.getCurrentUserName()).thenReturn("testuser");
+    when(commonUtilsService.getTeamId(anyString())).thenReturn(1001);
+    when(handleDbRequests.getOperationalRequest(anyInt(), anyInt())).thenReturn(operationalRequest);
+
+    ApiResponse apiResponse1 = operationalRequestsService.approveOperationalRequests("1001");
+    assertThat(apiResponse1.isSuccess()).isFalse();
+    verify(clusterApiService, times(0)).resetConsumerOffsets(any(), anyString(), anyInt());
+  }
+
+  @Test
+  @Order(303)
+  public void approveOperationalRequestsNotCreatedDenied() throws KlawException {
+    // request is already approved, not in CREATED status anymore
+    OperationalRequest operationalRequest = getReqs().get(0);
+    operationalRequest.setRequestor("otheruser");
+    operationalRequest.setRequestStatus(RequestStatus.APPROVED.value);
+
+    when(commonUtilsService.isNotAuthorizedUser(
+            userDetails, PermissionType.APPROVE_OPERATIONAL_CHANGES))
+        .thenReturn(false);
+    when(commonUtilsService.getTenantId(anyString())).thenReturn(101);
+    when(mailService.getCurrentUserName()).thenReturn("testuser");
+    when(commonUtilsService.getTeamId(anyString())).thenReturn(1001);
+    when(handleDbRequests.getOperationalRequest(anyInt(), anyInt())).thenReturn(operationalRequest);
+
+    ApiResponse apiResponse1 = operationalRequestsService.approveOperationalRequests("1001");
+    assertThat(apiResponse1.isSuccess()).isFalse();
+    verify(clusterApiService, times(0)).resetConsumerOffsets(any(), anyString(), anyInt());
+  }
+
+  @Test
+  @Order(304)
+  public void declineOperationalRequestOwnRequestDenied() throws KlawException {
+    // decliner is the requestor of the request
+    OperationalRequest operationalRequest = getReqs().get(0);
+    operationalRequest.setRequestor("testuser");
+
+    when(commonUtilsService.isNotAuthorizedUser(
+            userDetails, PermissionType.APPROVE_OPERATIONAL_CHANGES))
+        .thenReturn(false);
+    when(commonUtilsService.getTenantId(anyString())).thenReturn(101);
+    when(mailService.getCurrentUserName()).thenReturn("testuser");
+    when(commonUtilsService.getTeamId(anyString())).thenReturn(1001);
+    when(handleDbRequests.getOperationalRequestsForId(anyInt(), anyInt()))
+        .thenReturn(operationalRequest);
+    when(commonUtilsService.getEnvsFromUserId(anyString()))
+        .thenReturn(new HashSet<>(Collections.singletonList("1")));
+
+    ApiResponse apiResponse1 = operationalRequestsService.declineOperationalRequest("1001", "r");
+    assertThat(apiResponse1.isSuccess()).isFalse();
+    verify(handleDbRequests, times(0)).updateOperationalChangeRequest(any(), anyString(), any());
   }
 
   private List<OperationalRequest> getReqs() {

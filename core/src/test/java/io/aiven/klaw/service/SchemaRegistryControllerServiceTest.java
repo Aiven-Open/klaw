@@ -210,6 +210,7 @@ public class SchemaRegistryControllerServiceTest {
     schemaRequest.setEnvironment("1");
     schemaRequest.setTopicname("topic");
     schemaRequest.setTeamId(1001);
+    schemaRequest.setRequestStatus(RequestStatus.CREATED.value);
 
     stubUserInfo();
     when(handleDbRequests.getSchemaRequest(anyInt(), anyInt())).thenReturn(schemaRequest);
@@ -222,6 +223,7 @@ public class SchemaRegistryControllerServiceTest {
     when(commonUtilsService.getTenantId(anyString())).thenReturn(101);
     when(commonUtilsService.isNotAuthorizedUser(userDetails, PermissionType.APPROVE_SCHEMAS))
         .thenReturn(false);
+    when(commonUtilsService.getTeamId(anyString())).thenReturn(1001);
 
     ApiResponse resultResp = schemaRegistryControllerService.execSchemaRequests("" + schemaReqId);
     assertThat(resultResp.isSuccess()).isTrue();
@@ -239,6 +241,8 @@ public class SchemaRegistryControllerServiceTest {
     schemaRequest.setRequestor("kwuserb");
     schemaRequest.setEnvironment("1");
     schemaRequest.setTopicname("topic");
+    schemaRequest.setTeamId(1001);
+    schemaRequest.setRequestStatus(RequestStatus.CREATED.value);
 
     stubUserInfo();
     when(handleDbRequests.getSchemaRequest(anyInt(), anyInt())).thenReturn(schemaRequest);
@@ -251,6 +255,7 @@ public class SchemaRegistryControllerServiceTest {
     when(commonUtilsService.getTenantId(anyString())).thenReturn(101);
     when(commonUtilsService.isNotAuthorizedUser(userDetails, PermissionType.APPROVE_SCHEMAS))
         .thenReturn(false);
+    when(commonUtilsService.getTeamId(anyString())).thenReturn(1001);
 
     ApiResponse resultResp = schemaRegistryControllerService.execSchemaRequests("" + schemaReqId);
     assertThat(resultResp.getMessage()).contains("Schema not registered");
@@ -980,6 +985,142 @@ public class SchemaRegistryControllerServiceTest {
       schList.add(schReq);
     }
     return schList;
+  }
+
+  @Test
+  @Order(300)
+  public void execSchemaRequestsFromOtherTeamDenied() throws KlawException {
+    int schemaReqId = 1001;
+    SchemaRequest schemaRequest = new SchemaRequest();
+    schemaRequest.setSchemafull("schema..");
+    schemaRequest.setRequestor("kwuserb");
+    schemaRequest.setEnvironment("1");
+    schemaRequest.setTopicname("topic");
+    schemaRequest.setTeamId(1001);
+    schemaRequest.setRequestStatus(RequestStatus.CREATED.value);
+
+    stubUserInfo();
+    when(handleDbRequests.getSchemaRequest(anyInt(), anyInt())).thenReturn(schemaRequest);
+    when(commonUtilsService.getEnvsFromUserId(anyString()))
+        .thenReturn(new HashSet<>(Collections.singletonList("1")));
+    when(commonUtilsService.getTenantId(anyString())).thenReturn(101);
+    when(commonUtilsService.isNotAuthorizedUser(userDetails, PermissionType.APPROVE_SCHEMAS))
+        .thenReturn(false);
+    when(commonUtilsService.getTeamId(anyString())).thenReturn(999);
+
+    ApiResponse resultResp = schemaRegistryControllerService.execSchemaRequests("" + schemaReqId);
+    assertThat(resultResp.isSuccess()).isFalse();
+    verify(clusterApiService, times(0)).postSchema(any(), anyString(), anyString(), anyInt());
+  }
+
+  @Test
+  @Order(301)
+  public void execSchemaRequestsDeclineFromOtherTeamDenied() throws KlawException {
+    int schemaReqId = 1001;
+    SchemaRequest schemaRequest = new SchemaRequest();
+    schemaRequest.setSchemafull("schema..");
+    schemaRequest.setRequestor("kwuserb");
+    schemaRequest.setEnvironment("1");
+    schemaRequest.setTopicname("topic");
+    schemaRequest.setTeamId(1001);
+    schemaRequest.setRequestStatus(RequestStatus.CREATED.value);
+
+    stubUserInfo();
+    when(handleDbRequests.getSchemaRequest(anyInt(), anyInt())).thenReturn(schemaRequest);
+    when(commonUtilsService.getEnvsFromUserId(anyString()))
+        .thenReturn(new HashSet<>(Collections.singletonList("1")));
+    when(commonUtilsService.getTenantId(anyString())).thenReturn(101);
+    when(commonUtilsService.isNotAuthorizedUser(userDetails, PermissionType.APPROVE_SCHEMAS))
+        .thenReturn(false);
+    when(commonUtilsService.getTeamId(anyString())).thenReturn(999);
+
+    ApiResponse resultResp =
+        schemaRegistryControllerService.execSchemaRequestsDecline("" + schemaReqId, "reason");
+    assertThat(resultResp.isSuccess()).isFalse();
+    verify(handleDbRequests, times(0)).updateSchemaRequestDecline(any(), anyString());
+  }
+
+  @Test
+  @Order(302)
+  public void execSchemaRequestsNotCreatedDenied() throws KlawException {
+    // request is already approved, not in CREATED status anymore
+    int schemaReqId = 1001;
+    SchemaRequest schemaRequest = new SchemaRequest();
+    schemaRequest.setSchemafull("schema..");
+    schemaRequest.setRequestor("kwuserb");
+    schemaRequest.setEnvironment("1");
+    schemaRequest.setTopicname("topic");
+    schemaRequest.setTeamId(1001);
+    schemaRequest.setRequestStatus(RequestStatus.APPROVED.value);
+
+    stubUserInfo();
+    when(handleDbRequests.getSchemaRequest(anyInt(), anyInt())).thenReturn(schemaRequest);
+    when(commonUtilsService.getEnvsFromUserId(anyString()))
+        .thenReturn(new HashSet<>(Collections.singletonList("1")));
+    when(commonUtilsService.getTenantId(anyString())).thenReturn(101);
+    when(commonUtilsService.isNotAuthorizedUser(userDetails, PermissionType.APPROVE_SCHEMAS))
+        .thenReturn(false);
+    when(commonUtilsService.getTeamId(anyString())).thenReturn(1001);
+
+    ApiResponse resultResp = schemaRegistryControllerService.execSchemaRequests("" + schemaReqId);
+    assertThat(resultResp.isSuccess()).isFalse();
+    verify(clusterApiService, times(0)).postSchema(any(), anyString(), anyString(), anyInt());
+  }
+
+  @Test
+  @Order(303)
+  public void execSchemaRequestsDeclineOwnRequestDenied() throws KlawException {
+    // decliner is the requestor of the request
+    int schemaReqId = 1001;
+    SchemaRequest schemaRequest = new SchemaRequest();
+    schemaRequest.setSchemafull("schema..");
+    schemaRequest.setRequestor("kwusera");
+    schemaRequest.setEnvironment("1");
+    schemaRequest.setTopicname("topic");
+    schemaRequest.setTeamId(1001);
+    schemaRequest.setRequestStatus(RequestStatus.CREATED.value);
+
+    stubUserInfo();
+    when(handleDbRequests.getSchemaRequest(anyInt(), anyInt())).thenReturn(schemaRequest);
+    when(commonUtilsService.getEnvsFromUserId(anyString()))
+        .thenReturn(new HashSet<>(Collections.singletonList("1")));
+    when(commonUtilsService.getTenantId(anyString())).thenReturn(101);
+    when(commonUtilsService.isNotAuthorizedUser(userDetails, PermissionType.APPROVE_SCHEMAS))
+        .thenReturn(false);
+    when(commonUtilsService.getTeamId(anyString())).thenReturn(1001);
+
+    ApiResponse resultResp =
+        schemaRegistryControllerService.execSchemaRequestsDecline("" + schemaReqId, "reason");
+    assertThat(resultResp.isSuccess()).isFalse();
+    verify(handleDbRequests, times(0)).updateSchemaRequestDecline(any(), anyString());
+  }
+
+  @Test
+  @Order(304)
+  public void execSchemaRequestsDeclineNotCreatedDenied() throws KlawException {
+    // request is already approved, not in CREATED status anymore
+    int schemaReqId = 1001;
+    SchemaRequest schemaRequest = new SchemaRequest();
+    schemaRequest.setSchemafull("schema..");
+    schemaRequest.setRequestor("kwuserb");
+    schemaRequest.setEnvironment("1");
+    schemaRequest.setTopicname("topic");
+    schemaRequest.setTeamId(1001);
+    schemaRequest.setRequestStatus(RequestStatus.APPROVED.value);
+
+    stubUserInfo();
+    when(handleDbRequests.getSchemaRequest(anyInt(), anyInt())).thenReturn(schemaRequest);
+    when(commonUtilsService.getEnvsFromUserId(anyString()))
+        .thenReturn(new HashSet<>(Collections.singletonList("1")));
+    when(commonUtilsService.getTenantId(anyString())).thenReturn(101);
+    when(commonUtilsService.isNotAuthorizedUser(userDetails, PermissionType.APPROVE_SCHEMAS))
+        .thenReturn(false);
+    when(commonUtilsService.getTeamId(anyString())).thenReturn(1001);
+
+    ApiResponse resultResp =
+        schemaRegistryControllerService.execSchemaRequestsDecline("" + schemaReqId, "reason");
+    assertThat(resultResp.isSuccess()).isFalse();
+    verify(handleDbRequests, times(0)).updateSchemaRequestDecline(any(), anyString());
   }
 
   private void stubUserInfo() {

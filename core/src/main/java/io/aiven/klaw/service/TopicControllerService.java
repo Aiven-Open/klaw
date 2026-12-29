@@ -875,6 +875,16 @@ public class TopicControllerService {
     if (!allowedEnvIdSet.contains(topicRequest.getEnvironment())) {
       return ApiResponse.NOT_AUTHORIZED;
     }
+
+    // team ownership: approver must belong to the team that owns the request target
+    // for CLAIM requests the current owner stored in approvingTeamId must approve
+    String owningTeamId =
+        RequestOperationType.CLAIM.value.equals(topicRequest.getRequestOperationType())
+            ? topicRequest.getApprovingTeamId()
+            : String.valueOf(topicRequest.getTeamId());
+    if (!Objects.equals(owningTeamId, String.valueOf(commonUtilsService.getTeamId(userName)))) {
+      return ApiResponse.NOT_AUTHORIZED;
+    }
     return ApiResponse.SUCCESS;
   }
 
@@ -900,6 +910,16 @@ public class TopicControllerService {
     // tenant filtering
     final Set<String> allowedEnvIdSet = commonUtilsService.getEnvsFromUserId(userName);
     if (!allowedEnvIdSet.contains(topicRequest.getEnvironment())) {
+      return ApiResponse.NOT_AUTHORIZED;
+    }
+
+    // team ownership: decliner must belong to the team that owns the request target
+    // for CLAIM requests the current owner stored in approvingTeamId must approve
+    String owningTeamId =
+        RequestOperationType.CLAIM.value.equals(topicRequest.getRequestOperationType())
+            ? topicRequest.getApprovingTeamId()
+            : String.valueOf(topicRequest.getTeamId());
+    if (!Objects.equals(owningTeamId, String.valueOf(commonUtilsService.getTeamId(userName)))) {
       return ApiResponse.NOT_AUTHORIZED;
     }
 

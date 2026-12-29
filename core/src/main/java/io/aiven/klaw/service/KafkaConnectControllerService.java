@@ -670,6 +670,16 @@ public class KafkaConnectControllerService {
       return ApiResponse.NOT_AUTHORIZED;
     }
 
+    // team ownership: approver must belong to the team that owns the request target
+    // for CLAIM requests the current owner stored in approvingTeamId must approve
+    Integer owningTeamId =
+        RequestOperationType.CLAIM.value.equals(connectorRequest.getRequestOperationType())
+            ? NumberUtils.toInt(connectorRequest.getApprovingTeamId(), -1)
+            : connectorRequest.getTeamId();
+    if (!Objects.equals(owningTeamId, commonUtilsService.getTeamId(userDetails))) {
+      return ApiResponse.NOT_AUTHORIZED;
+    }
+
     HandleDbRequests dbHandle = manageDatabase.getHandleDbRequests();
     String updateConnectorReqStatus;
     if (RequestOperationType.CLAIM.value.equals(connectorRequest.getRequestOperationType())) {
@@ -807,6 +817,15 @@ public class KafkaConnectControllerService {
     // tenant filtering
     final Set<String> allowedEnvIdSet = commonUtilsService.getEnvsFromUserId(getUserName());
     if (!allowedEnvIdSet.contains(connectorRequest.getEnvironment())) {
+      return ApiResponse.NOT_AUTHORIZED;
+    }
+
+    // team ownership: decliner must belong to the team that owns the request target
+    Integer owningTeamId =
+        RequestOperationType.CLAIM.value.equals(connectorRequest.getRequestOperationType())
+            ? NumberUtils.toInt(connectorRequest.getApprovingTeamId(), -1)
+            : connectorRequest.getTeamId();
+    if (!Objects.equals(owningTeamId, commonUtilsService.getTeamId(userDetails))) {
       return ApiResponse.NOT_AUTHORIZED;
     }
 

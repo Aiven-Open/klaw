@@ -3,6 +3,7 @@ package io.aiven.klaw.service;
 import static io.aiven.klaw.error.KlawErrorMessages.OP_REQS_ERR_101;
 import static io.aiven.klaw.error.KlawErrorMessages.OP_REQS_ERR_102;
 import static io.aiven.klaw.error.KlawErrorMessages.OP_REQS_ERR_103;
+import static io.aiven.klaw.error.KlawErrorMessages.OP_REQS_ERR_104;
 import static io.aiven.klaw.error.KlawErrorMessages.REQ_ERR_101;
 import static io.aiven.klaw.error.KlawErrorMessages.TOPICS_ERR_101;
 import static io.aiven.klaw.service.MailUtils.MailType.RESET_CONSUMER_OFFSET_DENIED;
@@ -406,6 +407,21 @@ public class OperationalRequestsService {
     HandleDbRequests dbHandle = manageDatabase.getHandleDbRequests();
     OperationalRequest operationalRequest =
         dbHandle.getOperationalRequest(Integer.parseInt(reqId), tenantId);
+
+    if (Objects.equals(operationalRequest.getRequestor(), userName)) {
+      return ApiResponse.notOk(OP_REQS_ERR_104);
+    }
+
+    if (!RequestStatus.CREATED.value.equals(operationalRequest.getRequestStatus())) {
+      return ApiResponse.notOk(REQ_ERR_101);
+    }
+
+    // team ownership: approver must belong to the requesting team
+    if (!Objects.equals(
+        operationalRequest.getRequestingTeamId(), commonUtilsService.getTeamId(userName))) {
+      return ApiResponse.NOT_AUTHORIZED;
+    }
+
     ResetConsumerGroupOffsetsRequest resetConsumerGroupOffsetsRequest =
         ResetConsumerGroupOffsetsRequest.builder()
             .consumerGroup(operationalRequest.getConsumerGroup())
@@ -551,6 +567,10 @@ public class OperationalRequestsService {
         dbHandle.getOperationalRequestsForId(
             Integer.parseInt(reqId), commonUtilsService.getTenantId(userName));
 
+    if (Objects.equals(operationalRequest.getRequestor(), userName)) {
+      return ApiResponse.notOk(OP_REQS_ERR_104);
+    }
+
     if (!RequestStatus.CREATED.value.equals(operationalRequest.getRequestStatus())) {
       return ApiResponse.notOk(REQ_ERR_101);
     }
@@ -558,6 +578,12 @@ public class OperationalRequestsService {
     // tenant filtering
     final Set<String> allowedEnvIdSet = commonUtilsService.getEnvsFromUserId(userName);
     if (!allowedEnvIdSet.contains(operationalRequest.getEnvironment())) {
+      return ApiResponse.NOT_AUTHORIZED;
+    }
+
+    // team ownership: decliner must belong to the requesting team
+    if (!Objects.equals(
+        operationalRequest.getRequestingTeamId(), commonUtilsService.getTeamId(userName))) {
       return ApiResponse.NOT_AUTHORIZED;
     }
 
