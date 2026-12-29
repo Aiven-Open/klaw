@@ -50,6 +50,8 @@ init () {
     SUPERADMIN_PASSWORD=$(openssl rand -base64 18)
     echo "KLAW_CLUSTERAPI_ACCESS_BASE64_SECRET=$(openssl rand -base64 32)" > "$ENV_FILE"
     echo "KLAW_SUPERADMIN_DEFAULT_PASSWORD='$SUPERADMIN_PASSWORD'" >> "$ENV_FILE"
+    echo "KLAW_CORE_APP2APP_BASE64_SECRET=$(openssl rand -base64 32)" >> "$ENV_FILE"
+    echo "KLAW_JASYPT_ENCRYPTOR_SECRETKEY=$(openssl rand -base64 32)" >> "$ENV_FILE"
     chmod 600 "$ENV_FILE"
     echo "Created $ENV_FILE with random values."
     echo "Log in to Klaw with user 'superadmin' and the password stored in $ENV_FILE."
@@ -115,6 +117,10 @@ stop() {
 useE2ETestCredentials () {
   export KLAW_CLUSTERAPI_ACCESS_BASE64_SECRET="dGhpcyBpcyBhIHNlY3JldCB0byBhY2Nlc3MgY2x1c3RlcmFwaQ=="
   export KLAW_SUPERADMIN_DEFAULT_PASSWORD='WelcomeToKlaw321@'
+  # Aindriu's branch removed the built-in defaults for these, so the e2e
+  # deployment must provide them explicitly (test-only values).
+  export KLAW_CORE_APP2APP_BASE64_SECRET="dGhpcyBpcyBhIHNlY3JldCB0byBhY2Nlc3MgY2x1c3RlcmFwaQ=="
+  export KLAW_JASYPT_ENCRYPTOR_SECRETKEY='kw2021secretkey'
   if [ ! -f "$SECRETS_FILE" ]; then
     cp "$SECRETS_FILE.example" "$SECRETS_FILE"
   fi

@@ -12,6 +12,8 @@ services:
     environment:
       KLAW_CLUSTERAPI_ACCESS_BASE64_SECRET: ${KLAW_CLUSTERAPI_ACCESS_BASE64_SECRET:?Run ./klaw-docker.sh --init to create .env}
       KLAW_SUPERADMIN_DEFAULT_PASSWORD: ${KLAW_SUPERADMIN_DEFAULT_PASSWORD:?Run ./klaw-docker.sh --init to create .env}
+      KLAW_CORE_APP2APP_BASE64_SECRET: ${KLAW_CORE_APP2APP_BASE64_SECRET:?Run ./klaw-docker.sh --init to create .env}
+      KLAW_JASYPT_ENCRYPTOR_SECRETKEY: ${KLAW_JASYPT_ENCRYPTOR_SECRETKEY:?Run ./klaw-docker.sh --init to create .env}
       SPRING_DATASOURCE_URL: "jdbc:h2:file:/klaw/klawprodb;DB_CLOSE_ON_EXIT=FALSE;DB_CLOSE_DELAY=-1;MODE=MySQL;CASE_INSENSITIVE_IDENTIFIERS=TRUE;"
       # H2 web console is disabled by default; enable only for local debugging
       SPRING_H2_CONSOLE_ENABLED: ${SPRING_H2_CONSOLE_ENABLED:-false}
