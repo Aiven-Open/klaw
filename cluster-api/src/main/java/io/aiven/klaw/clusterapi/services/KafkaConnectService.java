@@ -289,7 +289,6 @@ public class KafkaConnectService {
                     request,
                     GET_CONNECTOR_DETAILS_TYPEREF,
                     params);
-        log.info("connectors list " + responseList);
 
         return responseList.getBody();
       } catch (Exception e) {

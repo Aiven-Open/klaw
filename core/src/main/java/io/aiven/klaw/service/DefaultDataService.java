@@ -2,6 +2,7 @@ package io.aiven.klaw.service;
 
 import static io.aiven.klaw.helpers.KwConstants.KLAW_OPTIONAL_PERMISSION_NEW_TOPIC_CREATION_KEY;
 import static io.aiven.klaw.model.enums.PermissionType.APPROVE_TOPICS_CREATE;
+import static io.aiven.klaw.model.enums.PermissionType.UPDATE_SERVERCONFIG;
 
 import io.aiven.klaw.dao.*;
 import io.aiven.klaw.helpers.KwConstants;
@@ -16,6 +17,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import org.jasypt.util.text.BasicTextEncryptor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -336,6 +338,10 @@ public class DefaultDataService {
     Map<String, String> defaultUserPermissionsList = getDefaultUserPermissionsList();
     Map<String, String> defaultAdminPermissionsList = getDefaultAdminPermissionsList();
     Map<String, String> superAdminPermissionsList = getDefaultSuperAdminPermissionsList();
+    if (!Objects.equals(tenantId, KwConstants.DEFAULT_TENANT_ID)) {
+      // If not the default tenant remove UPDATE_SERVERCONFIG capabilities
+      defaultAdminPermissionsList.remove("UPDATE_SERVERCONFIG");
+    }
 
     defaultAdminPermissionsList.put("ADD_TENANT", PermissionType.ADD_TENANT.getDescription());
 
@@ -447,8 +453,7 @@ public class DefaultDataService {
 
     defaultAdminPermissionsList.put(
         "UPDATE_PERMISSIONS", PermissionType.UPDATE_PERMISSIONS.getDescription());
-    defaultAdminPermissionsList.put(
-        "UPDATE_SERVERCONFIG", PermissionType.UPDATE_SERVERCONFIG.getDescription());
+    defaultAdminPermissionsList.put("UPDATE_SERVERCONFIG", UPDATE_SERVERCONFIG.getDescription());
     defaultAdminPermissionsList.put(
         "ALL_TEAMS_REPORTS", PermissionType.ALL_TEAMS_REPORTS.getDescription());
     defaultAdminPermissionsList.put(

@@ -393,6 +393,28 @@ public class ServerConfigServiceTest {
     assertThat(response.getMessage()).isEqualTo(SERVER_CONFIG_ERR_106);
   }
 
+  @Test
+  @Order(12)
+  public void getAllPropsUnAuthorizedTenant() {
+    when(commonUtilsService.isNotAuthorizedUser(userDetails, PermissionType.UPDATE_SERVERCONFIG))
+        .thenReturn(false);
+    when(commonUtilsService.getTenantId(any())).thenReturn(404);
+    serverConfigService.getAllProperties();
+    Collection<ServerConfigProperties> collection = serverConfigService.getAllProps();
+    assertThat(collection).isEmpty(); // filtering for spring. and klaw.
+  }
+
+  @Test
+  @Order(13)
+  public void getAllPropsUnAuthorizedRole() {
+    when(commonUtilsService.isNotAuthorizedUser(userDetails, PermissionType.UPDATE_SERVERCONFIG))
+        .thenReturn(true);
+    when(commonUtilsService.getTenantId(any())).thenReturn(101);
+    serverConfigService.getAllProperties();
+    Collection<ServerConfigProperties> collection = serverConfigService.getAllProps();
+    assertThat(collection).isEmpty(); // filtering for spring. and klaw.
+  }
+
   private Map<String, Map<String, String>> buildFullDbObject() throws JsonProcessingException {
     // This object is created using IDs from stubValidateTests()
     KwTenantConfigModel prop =

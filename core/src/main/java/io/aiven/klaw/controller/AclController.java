@@ -226,6 +226,8 @@ public class AclController {
   }
 
   // Aiven api call - get ServiceAccountDetails for a subscription
+  // TODO add a separate PERMISSION?
+  @PermissionAllowed(permissionAllowed = {PermissionType.VIEW_TOPICS})
   @RequestMapping(
       value = "/getAivenServiceAccount",
       method = RequestMethod.GET,

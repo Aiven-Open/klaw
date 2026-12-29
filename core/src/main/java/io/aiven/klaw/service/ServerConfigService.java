@@ -17,6 +17,7 @@ import io.aiven.klaw.config.ManageDatabase;
 import io.aiven.klaw.dao.Env;
 import io.aiven.klaw.dao.KwProperties;
 import io.aiven.klaw.error.KlawException;
+import io.aiven.klaw.error.KlawNotAuthorizedException;
 import io.aiven.klaw.helpers.KwConstants;
 import io.aiven.klaw.model.ApiResponse;
 import io.aiven.klaw.model.KwPropertiesModel;
@@ -124,7 +125,9 @@ public class ServerConfigService {
 
   public Collection<ServerConfigProperties> getAllProps() {
     if (commonUtilsService.isNotAuthorizedUser(
-        commonUtilsService.getPrincipal(), PermissionType.UPDATE_SERVERCONFIG)) {
+            commonUtilsService.getPrincipal(), PermissionType.UPDATE_SERVERCONFIG)
+        || !Objects.equals(
+            KwConstants.DEFAULT_TENANT_ID, commonUtilsService.getTenantId(getUserName()))) {
       return new ArrayList<>();
     }
     return key2Props.values();
@@ -531,9 +534,14 @@ public class ServerConfigService {
     return hashMap;
   }
 
-  public ConnectivityStatus testClusterApiConnection(String clusterApiUrl) throws KlawException {
+  public ConnectivityStatus testClusterApiConnection(String clusterApiUrl)
+      throws KlawException, KlawNotAuthorizedException {
     ConnectivityStatus connectivityStatus = new ConnectivityStatus();
     int tenantId = commonUtilsService.getTenantId(getUserName());
+    if (!Objects.equals(tenantId, KwConstants.DEFAULT_TENANT_ID)) {
+      throw new KlawNotAuthorizedException(
+          "Only the Tenant admin may test and change the cluster api connection");
+    }
     ClusterStatus clusterApiStatus =
         clusterApiService.getClusterApiStatus(clusterApiUrl, true, tenantId);
 
